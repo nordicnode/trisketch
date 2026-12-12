@@ -3,11 +3,18 @@ name = "trisketch"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+# Optional Ettin-32M ONNX tier. The default sketch/pack build has no
+# ONNX Runtime dependency and downloads nothing beyond crates.io deps.
+ettin = ["dep:ort", "dep:tokenizers"]
+ettin-cuda = ["ettin", "ort/cuda"]
+
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"
-ort = { version = "2.0.0-rc.15", features = ["ndarray", "cuda"] }
-tokenizers = "0.22"
+ort = { version = "2.0.0-rc.15", features = ["ndarray"], optional = true }
+tokenizers = { version = "0.22", optional = true }
 
 [profile.release]
 opt-level = 3

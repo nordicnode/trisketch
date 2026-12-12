@@ -111,14 +111,14 @@ pub fn wordpiece_ids(table: &Table, text: &str) -> Vec<u32> {
             }
             continue;
         }
-        if let Ok(cache) = table.word_cache.lock() {
+        if let Ok(cache) = table.word_cache.read() {
             if let Some(hit) = cache.get(&piece) {
                 ids.extend_from_slice(hit);
                 continue;
             }
         }
         let word_ids = wordpiece_word(table, &piece, unk);
-        if let Ok(mut cache) = table.word_cache.lock() {
+        if let Ok(mut cache) = table.word_cache.write() {
             cache.insert(piece, word_ids.clone());
         }
         ids.extend(word_ids);
@@ -175,7 +175,7 @@ pub fn words_of(text: &str) -> Vec<String> {
 pub fn sparse_sketch(text: &str) -> Vec<(u32, f32)> {
     let words = words_of(text);
     let mut map: HashMap<u32, f32> = HashMap::new();
-    let mut add = |feat: String, map: &mut HashMap<u32, f32>| {
+    let add = |feat: String, map: &mut HashMap<u32, f32>| {
         let (b, s) = bucket_sign(&feat);
         *map.entry(b).or_insert(0.0) += s;
     };

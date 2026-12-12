@@ -28,16 +28,16 @@ pub struct App {
 }
 
 struct StateCache {
-    map: HashMap<String, (Sketch, Vec<Sketch>)>,
+    map: HashMap<String, Arc<(Sketch, Vec<Sketch>)>>,
     order: std::collections::VecDeque<String>,
     cap: usize,
 }
 
 impl StateCache {
-    fn get(&mut self, key: &str) -> Option<(Sketch, Vec<Sketch>)> {
+    fn get(&self, key: &str) -> Option<Arc<(Sketch, Vec<Sketch>)>> {
         self.map.get(key).cloned()
     }
-    fn put(&mut self, key: String, val: (Sketch, Vec<Sketch>)) {
+    fn put(&mut self, key: String, val: Arc<(Sketch, Vec<Sketch>)>) {
         if !self.map.contains_key(&key) {
             self.order.push_back(key.clone());
             if self.order.len() > self.cap {
@@ -160,29 +160,162 @@ fn dynamic_scores(table: &Table, state: &Sketch, segments: &[Sketch], instr: &st
     }
 }
 
+/// Unsupported-script gate: v0.1 is English/Latin-script only. If a
+/// substantial share of alphabetic characters fall outside Latin
+/// ranges, refuse explicitly instead of sketching through English
+/// tables and answering near-uniform probabilities.
+fn unsupported_script(text: &str) -> bool {
+    let (mut latin, mut other) = (0usize, 0usize);
+    for ch in text.chars() {
+        if !ch.is_alphabetic() {
+            continue;
+        }
+        let c = ch as u32;
+        if c < 0x0250 || (0x1E00..=0x1EFF).contains(&c) {
+            latin += 1;
+        } else {
+            other += 1;
+        }
+    }
+    other >= 4 && other * 5 > (latin + other)
+}
+
+const STOPWORDS: &[&str] = &[
+    "the","a","an","is","are","was","were","does","do","did","has","have","had",
+    "will","would","can","could","should","user","customer","this","that","it",
+    "to","of","in","on","for","and","or","if","then","than","what","which",
+    "how","when","where","who","why","be","been","being","am","i","you","he",
+    "she","they","we","my","your","their","our","me","him","her","them","us",
+];
+
+fn content_words(text: &str) -> Vec<String> {
+    crate::sketch::words_of(text)
+        .into_iter()
+        .filter(|w| w.len() > 2 && !STOPWORDS.contains(&w.as_str()))
+        .collect()
+}
+
+/// Proposition text for a dynamic noul question: the authored "true"
+/// description when present, else the instruction with question
+/// framing stripped.
+fn proposition(instr: &str, criteria: &[(String, String)]) -> String {
+    if let Some((_, d)) = criteria.iter().find(|(n, _)| n == "true") {
+        if !d.trim().is_empty() {
+            return d.clone();
+        }
+    }
+    instr.trim().trim_end_matches('?').to_string()
+}
+
+/// Dynamic noul probability.
+///
+/// The previous implementation scored the instruction against
+/// "not {instruction}"; those sketches are near-identical, so the
+/// result was always ~0.5. Instead: the *absolute* fused similarity
+/// between state and proposition carries the signal (measured:
+/// matching proposition ~0.9, unrelated ~0.05, partial ~0.45), mapped
+/// through a logistic, with an explicit penalty when a negation
+/// token appears shortly before a proposition keyword in the state
+/// ("not charged", "never received"). Uncalibrated by design —
+/// dynamic mode is labelled as such — but no longer a coin flip.
+fn dynamic_noul_p(table: &Table, state: &Sketch, segments: &[Sketch], state_text: &str, instr: &str, criteria: &[(String, String)]) -> f64 {
+    let prop = proposition(instr, criteria);
+    let opts = vec![(prop.clone(), String::new())];
+    let scores = dynamic_scores(table, state, segments, "", &opts);
+    let sim = scores.first().copied().unwrap_or(0.0) as f64;
+    let mut logit = 5.0 * (sim - 0.34);
+    // keyword overlap: proposition content words present in state
+    let state_words = crate::sketch::words_of(state_text);
+    let keywords = content_words(&prop);
+    if !keywords.is_empty() {
+        let hits = keywords.iter().filter(|k| {
+            state_words.iter().any(|w| w == *k || w.starts_with(k.as_str()) || k.starts_with(w.as_str()))
+        }).count();
+        logit += 1.5 * (hits as f64 / keywords.len() as f64 - 0.5);
+        // negation shortly before a keyword flips the evidence
+        const NEG: &[&str] = &["not", "no", "never", "without", "cannot", "cant", "wont", "didnt", "doesnt", "isnt", "wasnt", "havent", "hasnt", "neither", "nor"];
+        let negated = state_words.iter().enumerate().any(|(i, w)| {
+            NEG.contains(&w.as_str())
+                && state_words[i + 1..(i + 4).min(state_words.len())]
+                    .iter()
+                    .any(|n| keywords.iter().any(|k| n == k || n.starts_with(k.as_str()) || k.starts_with(n.as_str())))
+        });
+        if negated {
+            logit -= 4.0;
+        }
+    }
+    (1.0 / (1.0 + (-logit).exp())).clamp(0.01, 0.99)
+}
+
+/// Urgency-cue adjustment for dynamic score questions whose options
+/// form a low/mid/high-style scale. Sketch similarity alone cannot
+/// tell "can wait" from "blocking" when the state says "today /
+/// cancel / deadline"; explicit cues in the state shift the scale.
+/// Only fires when option names/descriptions look like a severity
+/// scale; other score questions are untouched.
+fn score_cue_adjust(state_text: &str, criteria: &[(String, String)], scores: &mut [f32]) {
+    let level = |n: &str, d: &str| -> Option<i32> {
+        let t = format!("{} {}", n.to_lowercase(), d.to_lowercase());
+        if ["high", "blocking", "urgent", "critical", "severe"].iter().any(|k| t.contains(k)) {
+            Some(2)
+        } else if ["low", "can wait", "minor", "whenever"].iter().any(|k| t.contains(k)) {
+            Some(0)
+        } else if ["mid", "medium", "soon", "moderate"].iter().any(|k| t.contains(k)) {
+            Some(1)
+        } else {
+            None
+        }
+    };
+    let levels: Vec<Option<i32>> = criteria.iter().map(|(n, d)| level(n, d)).collect();
+    if !levels.iter().any(|l| *l == Some(2)) || !levels.iter().any(|l| *l == Some(0)) {
+        return;
+    }
+    let words = crate::sketch::words_of(state_text);
+    const HIGH_CUES: &[&str] = &["today", "immediately", "urgent", "asap", "blocking", "blocked", "cancel", "deadline", "emergency", "now", "outage", "down", "cannot", "cant", "stuck"];
+    const LOW_CUES: &[&str] = &["whenever", "eventually", "minor", "rush", "week", "month", "someday"];
+    let high = words.iter().filter(|w| HIGH_CUES.contains(&w.as_str())).count().min(3) as f32;
+    let low = words.iter().filter(|w| LOW_CUES.contains(&w.as_str())).count().min(3) as f32;
+    for (i, l) in levels.iter().enumerate() {
+        match l {
+            Some(2) => scores[i] += 0.07 * high - 0.05 * low,
+            Some(0) => scores[i] += 0.07 * low - 0.05 * high,
+            _ => {}
+        }
+    }
+}
+
 fn decide(app: &App, req: &Value) -> Value {
     let t0 = Instant::now();
     let domain_id = req["domain_id"].as_str().unwrap_or("");
     let state_text = flatten_state(&req["state"]);
     let cache_key = format!("{:016x}", crate::sketch::fnv1a64(state_text.as_bytes()));
-    let (state, seg_sketches, cache_hit) = {
-        let mut cache = app.cache.lock().unwrap();
-        if let Some((s, segs)) = cache.get(&cache_key) {
-            (s, segs, true)
-        } else {
+    // Cache lookup clones an Arc only; sketching on a miss happens
+    // outside the lock so concurrent requests never serialise on it.
+    let cached = { app.cache.lock().unwrap().get(&cache_key) };
+    let (state_arc, cache_hit) = match cached {
+        Some(v) => (v, true),
+        None => {
             let segs_text = segments_of(&req["state"]);
             let s = sketch_text(&app.table, &state_text);
             let segs: Vec<Sketch> = segs_text.iter().map(|t| sketch_text(&app.table, t)).collect();
-            cache.put(cache_key, (s.clone(), segs.clone()));
-            (s, segs, false)
+            let v = Arc::new((s, segs));
+            app.cache.lock().unwrap().put(cache_key, Arc::clone(&v));
+            (v, false)
         }
     };
+    let (state, seg_sketches) = (&state_arc.0, &state_arc.1);
+    // A compiled pack answers any non-empty subset of its schema by
+    // restricting the head outputs to the requested options (the
+    // quickstart 2-option question against the 77-option Banking77
+    // pack is the canonical case). Temperature was fitted on the
+    // full schema, so subset probabilities are renormalised
+    // approximations — still far better calibrated than dynamic.
     let pack_matches = |names: &[String]| -> bool {
         match &app.pack {
             Some(p) => {
                 p.domain_id == domain_id
-                    && names.len() == p.len()
-                    && names.iter().all(|n| p.names.iter().any(|pn| pn == n))
+                    && !names.is_empty()
+                    && names.iter().all(|n| p.name_index.contains_key(n.as_str()))
             }
             None => false,
         }
@@ -211,7 +344,7 @@ fn decide(app: &App, req: &Value) -> Value {
                 .multi
                 .get(domain_id)
                 .and_then(|p| p.multi_q(qid).map(|mq| {
-                    let sc = p.score_multi(&state, &req["state"], mq);
+                    let sc = p.score_multi(state, &req["state"], mq);
                     let true_idx = mq.options.iter().position(|o| o == "true").unwrap_or(0);
                     (sc, mq.temperature.max(1e-6), mq.conformal_qhat_10, true_idx)
                 }));
@@ -249,13 +382,7 @@ fn decide(app: &App, req: &Value) -> Value {
                         entry.insert("prediction_set".into(), json!(set));
                     }
                 } else {
-                    let opts = vec![
-                        (instr.to_string(), String::new()),
-                        (format!("not {instr}"), String::new()),
-                    ];
-                    let scores = dynamic_scores(&app.table, &state, &seg_sketches, "", &opts);
-                    let probs = softmax(&scores);
-                    let p_true_base = probs.first().copied().unwrap_or(0.5);
+                    let p_true_base = dynamic_noul_p(&app.table, state, seg_sketches, &state_text, instr, &criteria);
                     let p_true = ettin_noul_p.unwrap_or(p_true_base);
                     let p_correct = p_true.max(1.0 - p_true);
                     entry.insert("answer".into(), json!(p_true));
@@ -282,13 +409,22 @@ fn decide(app: &App, req: &Value) -> Value {
                     (aligned, "pack", qh)
                 } else if qtype == "choice" && pack_matches(&names) {
                     let p = app.pack.as_ref().unwrap();
-                    let pack_scores = p.score(&state, "head_fused");
-                    let idx: HashMap<&str, usize> = p.names.iter().enumerate().map(|(i, n)| (n.as_str(), i)).collect();
+                    let pack_scores = p.score(state, "head_fused");
                     let t = p.temperature.max(1e-6);
-                    let aligned: Vec<f32> = names.iter().map(|n| pack_scores[idx[n.as_str()]] / t).collect();
+                    let aligned: Vec<f32> = names.iter().map(|n| pack_scores[p.name_index[n.as_str()]] / t).collect();
                     (aligned, "pack", p.conformal_qhat_10)
                 } else {
-                    (dynamic_scores(&app.table, &state, &seg_sketches, instr, &criteria), "dynamic", None)
+                    let mut sc = dynamic_scores(&app.table, state, seg_sketches, instr, &criteria);
+                    if qtype == "score" {
+                        score_cue_adjust(&state_text, &criteria, &mut sc);
+                        // cosine-scale scores softmax to near-uniform;
+                        // sharpen score distributions so p_correct and
+                        // expected value carry usable signal
+                        for v in &mut sc {
+                            *v *= 3.0;
+                        }
+                    }
+                    (sc, "dynamic", None)
                 };
                 let mut probs = softmax(&scores);
                 let mut ettin_used = false;
@@ -357,7 +493,15 @@ fn handle(app: &App, method: &str, path: &str, body: &[u8]) -> (u16, Value) {
     }
     if method == "POST" && path == "/v1/decide" {
         match serde_json::from_slice::<Value>(body) {
-            Ok(v) => return (200, decide(app, &v)),
+            Ok(v) => {
+                if unsupported_script(&flatten_state(&v["state"])) {
+                    return (422, json!({
+                        "error": "unsupported_language",
+                        "detail": "TriSketch v0.1 supports English / Latin-script state text only; refusing rather than answering from English tables"
+                    }));
+                }
+                return (200, decide(app, &v));
+            }
             Err(e) => return (422, json!({"error": e.to_string()})),
         }
     }
@@ -365,41 +509,55 @@ fn handle(app: &App, method: &str, path: &str, body: &[u8]) -> (u16, Value) {
 }
 
 fn handle_conn(app: Arc<App>, mut stream: TcpStream) {
+    let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(10)));
     let mut reader = BufReader::new(stream.try_clone().unwrap());
-    let mut first = String::new();
-    if reader.read_line(&mut first).is_err() {
-        return;
-    }
-    let parts: Vec<&str> = first.split_whitespace().collect();
-    if parts.len() < 2 {
-        return;
-    }
-    let (method, path) = (parts[0], parts[1]);
-    let mut content_len: usize = 0;
     loop {
-        let mut line = String::new();
-        if reader.read_line(&mut line).is_err() {
+        let mut first = String::new();
+        match reader.read_line(&mut first) {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {}
+        }
+        let parts: Vec<&str> = first.split_whitespace().collect();
+        if parts.len() < 2 {
             return;
         }
-        let t = line.trim();
-        if t.is_empty() {
-            break;
+        let (method, path) = (parts[0].to_string(), parts[1].to_string());
+        let http11 = parts.get(2).map(|v| *v == "HTTP/1.1").unwrap_or(false);
+        let mut content_len: usize = 0;
+        let mut keep_alive = http11;
+        loop {
+            let mut line = String::new();
+            if reader.read_line(&mut line).is_err() {
+                return;
+            }
+            let t = line.trim();
+            if t.is_empty() {
+                break;
+            }
+            let lower = t.to_lowercase();
+            if let Some(v) = lower.strip_prefix("content-length:") {
+                content_len = v.trim().parse().unwrap_or(0);
+            } else if let Some(v) = lower.strip_prefix("connection:") {
+                keep_alive = v.trim() == "keep-alive";
+            }
         }
-        if let Some(v) = t.to_lowercase().strip_prefix("content-length:") {
-            content_len = v.trim().parse().unwrap_or(0);
+        let mut body = vec![0u8; content_len];
+        if reader.read_exact(&mut body).is_err() {
+            return;
+        }
+        let (code, val) = handle(&app, &method, &path, &body);
+        let reason = if code == 200 { "OK" } else if code == 404 { "Not Found" } else { "Unprocessable Entity" };
+        let payload = val.to_string();
+        let conn = if keep_alive { "keep-alive" } else { "close" };
+        let resp = format!(
+            "HTTP/1.1 {code} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: {conn}\r\n\r\n{payload}",
+            payload.len()
+        );
+        if stream.write_all(resp.as_bytes()).is_err() || !keep_alive {
+            return;
         }
     }
-    let mut body = vec![0u8; content_len];
-    let _ = reader.read_exact(&mut body);
-    let (code, val) = handle(&app, method, path, &body);
-    let reason = if code == 200 { "OK" } else if code == 404 { "Not Found" } else { "Unprocessable Entity" };
-    let payload = val.to_string();
-    let resp = format!(
-        "HTTP/1.1 {code} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
-        payload.len()
-    );
-    let _ = stream.write_all(resp.as_bytes());
 }
 
 pub fn serve(table: Table, packs: Vec<Pack>, ettin: Option<std::sync::Arc<crate::ettin::EttinScorer>>, ettin_domains: Vec<String>, ettin_mode: String, ettin_lowconf: f64, ettin_pack_blend: f64, addr: &str) {
@@ -438,5 +596,26 @@ pub fn serve(table: Table, packs: Vec<Pack>, ettin: Option<std::sync::Arc<crate:
             }
             Err(_) => continue,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn script_gate() {
+        assert!(unsupported_script("ខ្ញុំបាត់កាតរបស់ខ្ញុំ"));
+        assert!(unsupported_script("私のカードが盗まれました"));
+        assert!(!unsupported_script("my card was lost yesterday"));
+        assert!(!unsupported_script("café résumé naïve"));
+        assert!(!unsupported_script("order 12345, £50.00"));
+    }
+
+    #[test]
+    fn proposition_strips_question() {
+        assert_eq!(proposition("Does the user threaten to cancel?", &[]), "Does the user threaten to cancel");
+        let crit = vec![("true".to_string(), "user threatens to cancel".to_string())];
+        assert_eq!(proposition("ignored?", &crit), "user threatens to cancel");
     }
 }

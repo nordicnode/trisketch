@@ -91,7 +91,9 @@ cd trisketch
 python3 -m venv .venv && .venv/bin/pip install huggingface_hub pyarrow
 .venv/bin/python data/download_data.py
 
-# 2. build & run (ships with a calibrated Banking77 pack + INT8 table)
+# 2. build & run (ships with a calibrated Banking77 pack + INT8 table).
+#    The default build is sketch/pack only: no ONNX Runtime, no CUDA,
+#    nothing downloaded beyond crates.io dependencies.
 cargo build --release --manifest-path serve/sketch/Cargo.toml
 ./serve/sketch/target/release/trisketch serve \
     data/packs/banking77.pack.json 127.0.0.1:8787
@@ -117,8 +119,8 @@ curl -s -X POST localhost:8787/v1/decide \
   "answers": {
     "intent": {
       "answer": "lost_or_stolen_card",
-      "probabilities": { "lost_or_stolen_card": 0.97, "card_arrival": 0.03 },
-      "p_correct": 0.97,
+      "probabilities": { "lost_or_stolen_card": 0.9998, "card_arrival": 0.0002 },
+      "p_correct": 0.9998,
       "action": "act",
       "path": "pack",
       "prediction_set": ["lost_or_stolen_card"]
@@ -126,16 +128,26 @@ curl -s -X POST localhost:8787/v1/decide \
   },
   "model_version": "trisketch-0.1.0",
   "calibration_version": "temp+conformal-v2",
-  "latency_ms": 0.8
+  "pack_version": "banking77-pack-v3",
+  "latency_ms": 0.28
 }
 ```
 
+A compiled pack answers any subset of its schema — the 2-option question above
+is scored by the 77-option Banking77 pack, restricted to the requested options.
 Unknown `domain_id`s work too — the engine falls back to dynamic prototype scoring
-(flaggged `"path": "dynamic"`, lower confidence by design).
+(flagged `"path": "dynamic"`, lower confidence by design). Non-Latin-script state
+text is refused with `422 {"error": "unsupported_language"}` rather than answered
+from English tables.
 
-**Optional accuracy tier (Ettin-32M):** export or download a checkpoint, then set
-`ETTIN_ONNX=models/ettin32.onnx` (CPU) or run the GPU sidecar
-(`train/ettin_sidecar.py`, then `ETTIN_SIDECAR=http://127.0.0.1:8790`).
+**Optional accuracy tier (Ettin-32M):** the ONNX tier is opt-in at build time —
+`cargo build --release --features ettin` (CPU) or `--features ettin-cuda` (GPU
+execution provider) — then set `ETTIN_ONNX=models/ettin32.onnx`. The GPU sidecar
+(`train/ettin_sidecar.py`, then `ETTIN_SIDECAR=http://127.0.0.1:8790`) works with
+the default build. If the `ort` build script cannot download prebuilt ONNX
+Runtime binaries in your environment, supply a system/pip `libonnxruntime` via
+`ORT_LIB_LOCATION=<dir> ORT_PREFER_DYNAMIC_LINK=1` and put that dir on
+`LD_LIBRARY_PATH` at runtime.
 See [`MODEL_CARD.md`](MODEL_CARD.md) for what it does and doesn't buy you.
 
 ## Performance (measured on an i5-9400, 6-core AVX2, 16 GB RAM)
@@ -209,7 +221,8 @@ Key docs: [`MODEL_CARD.md`](MODEL_CARD.md) · [`results/phase1server/COMPARISON.
 ## Development
 
 ```bash
-cargo test --release --manifest-path serve/sketch/Cargo.toml   # Rust unit tests
+cargo test --release --manifest-path serve/sketch/Cargo.toml   # Rust unit tests (default build)
+cargo test --release --features ettin --manifest-path serve/sketch/Cargo.toml  # + Ettin tier
 ./serve/sketch/target/release/trisketch bench                  # in-process micro-benchmarks
 .venv/bin/python train/parity_check.py                         # Rust ↔ Python parity gate
 .venv/bin/python eval/http_bench.py                            # end-to-end latency bench

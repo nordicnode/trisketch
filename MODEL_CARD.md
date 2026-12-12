@@ -125,6 +125,29 @@ Full record: `results/phase1server/COMPARISON.md`.
   pip cu13 runtime packages fail to build here. CPU ONNX and PyTorch-GPU
   batch scoring (~4.5 ms/question) both verified.
 
+## Post-release fixes (2026-12-11, independent VM test)
+
+- Default build is now sketch/pack only; Ettin ONNX is behind
+  `--features ettin` / `ettin-cuda`. Previously `ort` + CUDA were
+  unconditional and the build failed wherever the ort-sys prebuilt
+  binary download was blocked (403 observed).
+- Dynamic `noul` no longer scores instruction vs "not {instruction}"
+  (near-identical sketches, always ~0.5). It now maps absolute
+  state↔proposition similarity through a logistic with keyword
+  overlap and a negation-before-keyword penalty. Measured after fix:
+  "charged twice" 0.96 vs "not charged twice" 0.30; explicit cancel
+  threat churn 0.60 (was 0.495). Still uncalibrated dynamic mode.
+- Dynamic `score` on low/mid/high scales gets urgency-cue adjustment
+  plus distribution sharpening (urgency example: low→high, p=0.48).
+- Unsupported-script gate implemented in the server: non-Latin state
+  text returns `422 unsupported_language` (Khmer previously answered
+  at p=0.508).
+- Compiled packs answer schema subsets (quickstart 2-option question
+  now pack path p=0.9998, previously dynamic p=0.614).
+- HTTP keep-alive + Arc state cache + RwLock word cache: 8-process
+  keep-alive clients measured 2,952 req/s p95 2.51 ms on a shared
+  4-vCPU VM (connection churn was the bottleneck, ~800 req/s before).
+
 ## Next accuracy levers (recorded, not yet taken)
 
 Longer/bigger generalist training (Ettin-68M, more diverse Jev-format

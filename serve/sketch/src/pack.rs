@@ -29,6 +29,7 @@ pub struct Pack {
     pub domain_id: String,
     pub instruction: String,
     pub names: Vec<String>,
+    pub name_index: std::collections::HashMap<String, usize>,
     pub descriptions: Vec<String>,
     pub dense_desc: Vec<Vec<f32>>,
     pub sparse_desc: Vec<Vec<(u32, f32)>>,
@@ -166,11 +167,12 @@ impl Pack {
             ),
             None => (1.0, None),
         };
+        let name_index = names.iter().enumerate().map(|(i, n)| (n.clone(), i)).collect();
         Ok(Pack {
             pack_id: v["pack_id"].as_str().unwrap_or("").into(),
             domain_id: v["domain_id"].as_str().unwrap_or("").into(),
             instruction: v["instruction"].as_str().unwrap_or("").into(),
-            names, descriptions, dense_desc, sparse_desc, centroid_dense, centroid_codes,
+            names, name_index, descriptions, dense_desc, sparse_desc, centroid_dense, centroid_codes,
             head_dense_coef, head_dense_intercept, head_sparse, head_sparse_intercept,
             head_sparse_full,
             exemplars_dense: ex_dense, exemplars_option: ex_opt,
@@ -214,7 +216,7 @@ impl Pack {
             pack_id: v["pack_id"].as_str().unwrap_or("").into(),
             domain_id: v["domain_id"].as_str().unwrap_or("").into(),
             instruction: String::new(),
-            names: vec![], descriptions: vec![], dense_desc: vec![], sparse_desc: vec![],
+            names: vec![], name_index: std::collections::HashMap::new(), descriptions: vec![], dense_desc: vec![], sparse_desc: vec![],
             centroid_dense: vec![], centroid_codes: vec![],
             head_dense_coef: vec![], head_dense_intercept: vec![],
             head_sparse: vec![], head_sparse_intercept: vec![], head_sparse_full: None,

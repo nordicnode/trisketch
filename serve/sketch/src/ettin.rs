@@ -2,16 +2,25 @@
 //! Pair format matches training: encode(state_text, option_text) ->
 //! mean-pooled backbone -> scalar logit. Truncation 256 like training.
 
+#[cfg(feature = "ettin")]
 use ort::environment::Environment;
+#[cfg(feature = "ettin")]
 use ort::session::{builder::GraphOptimizationLevel, Session};
+#[cfg(feature = "ettin")]
 use ort::value::Tensor;
+#[cfg(feature = "ettin")]
 use std::sync::Mutex;
+#[cfg(feature = "ettin")]
 use tokenizers::Tokenizer;
 
 pub struct EttinScorer {
-    _env: Environment,
+    #[cfg(feature = "ettin")]
+    _env: Option<Environment>,
+    #[cfg(feature = "ettin")]
     sessions: Vec<Mutex<Session>>,
-    tokenizer: Tokenizer,
+    #[cfg(feature = "ettin")]
+    tokenizer: Option<Tokenizer>,
+    #[cfg(feature = "ettin")]
     max_len: usize,
     sidecar: Option<String>,
 }
@@ -48,35 +57,58 @@ impl EttinScorer {
     }
 
     pub fn load_many(onnx_paths: &[String], tokenizer_path: &str, sidecar: Option<String>) -> Result<Self, Box<dyn std::error::Error>> {
-        let env = ort::init().with_name("trisketch").build()?;
-        let mut sessions = Vec::new();
-        for onnx_path in onnx_paths {
-            let mut builder = Session::builder(&env)?
-                .with_optimization_level(GraphOptimizationLevel::Level3)?;
-            if std::env::var("ETTIN_PROVIDER").map(|v| v == "cuda").unwrap_or(false) {
-                builder = builder.with_execution_providers([ort::ep::CUDA::default().build()])?;
+        #[cfg(not(feature = "ettin"))]
+        {
+            let _ = tokenizer_path;
+            if !onnx_paths.is_empty() {
+                return Err("this binary was built without the Ettin ONNX tier; rebuild with --features ettin (or ettin-cuda), or use ETTIN_SIDECAR".into());
             }
-            sessions.push(Mutex::new(builder.commit_from_file(onnx_path)?));
+            return Ok(EttinScorer { sidecar });
         }
-        let mut tokenizer = Tokenizer::from_file(tokenizer_path)
-            .map_err(|e| format!("tokenizer load: {e}"))?;
-        // match HF training truncation (longest-first pair truncation)
-        tokenizer.with_truncation(Some(tokenizers::TruncationParams {
-            max_length: 256,
-            strategy: tokenizers::TruncationStrategy::LongestFirst,
-            stride: 0,
-            ..Default::default()
-        }));
-        Ok(EttinScorer {
-            _env: env,
-            sessions,
-            tokenizer,
-            max_len: 256,
-            sidecar,
-        })
+        #[cfg(feature = "ettin")]
+        {
+            if onnx_paths.is_empty() {
+                // Sidecar-only mode: no ONNX sessions, no tokenizer needed.
+                return Ok(EttinScorer {
+                    _env: None,
+                    sessions: Vec::new(),
+                    tokenizer: None,
+                    max_len: 256,
+                    sidecar,
+                });
+            }
+            let env = ort::init().with_name("trisketch").build()?;
+            let mut sessions = Vec::new();
+            for onnx_path in onnx_paths {
+                let mut builder = Session::builder(&env)?
+                    .with_optimization_level(GraphOptimizationLevel::Level3)?;
+                #[cfg(feature = "ettin-cuda")]
+                if std::env::var("ETTIN_PROVIDER").map(|v| v == "cuda").unwrap_or(false) {
+                    builder = builder.with_execution_providers([ort::ep::CUDA::default().build()])?;
+                }
+                sessions.push(Mutex::new(builder.commit_from_file(onnx_path)?));
+            }
+            let mut tokenizer = Tokenizer::from_file(tokenizer_path)
+                .map_err(|e| format!("tokenizer load: {e}"))?;
+            // match HF training truncation (longest-first pair truncation)
+            let _ = tokenizer.with_truncation(Some(tokenizers::TruncationParams {
+                max_length: 256,
+                strategy: tokenizers::TruncationStrategy::LongestFirst,
+                stride: 0,
+                ..Default::default()
+            }));
+            Ok(EttinScorer {
+                _env: Some(env),
+                sessions,
+                tokenizer: Some(tokenizer),
+                max_len: 256,
+                sidecar,
+            })
+        }
     }
 
-    /// Score (state_text, option_text) pairs. Returns logits in order.
+    #[cfg(feature = "ettin")]
+/// Score (state_text, option_text) pairs. Returns logits in order.
     pub fn score_pairs(&self, pairs: &[(String, String)]) -> Result<Vec<f32>, Box<dyn std::error::Error>> {
         if pairs.is_empty() {
             return Ok(vec![]);
@@ -85,6 +117,8 @@ impl EttinScorer {
         for (a, b) in pairs {
             let enc = self
                 .tokenizer
+                .as_ref()
+                .expect("tokenizer loaded with ONNX sessions")
                 .encode((a.as_str(), b.as_str()), true)
                 .map_err(|e| format!("tokenize: {e}"))?;
             let mut ids: Vec<i64> = enc.get_ids().iter().map(|i| *i as i64).collect();
@@ -106,6 +140,7 @@ impl EttinScorer {
         self.run_session(0, (t_ids, t_attn))
     }
 
+    #[cfg(feature = "ettin")]
     fn run_session(&self, idx: usize, inputs: (Tensor<i64>, Tensor<i64>)) -> Result<Vec<f32>, Box<dyn std::error::Error>> {
         if self.sessions.is_empty() {
             return Err("no ONNX sessions loaded (sidecar mode)".into());
@@ -162,6 +197,12 @@ impl EttinScorer {
         if self.sidecar.is_some() {
             return self.sidecar_probs(pairs);
         }
+        #[cfg(not(feature = "ettin"))]
+        {
+            return Err("Ettin ONNX tier not compiled in; rebuild with --features ettin or use ETTIN_SIDECAR".into());
+        }
+        #[cfg(feature = "ettin")]
+        {
         let mut all_probs: Vec<Vec<f64>> = Vec::new();
         for si in 0..self.sessions.len() {
             // tokenize fresh per session run via score_pairs path is wasteful;
@@ -173,15 +214,17 @@ impl EttinScorer {
             all_probs.push(ex.iter().map(|e| e / sum).collect());
         }
         Ok(ensemble_probs(all_probs))
+        }
     }
 
+    #[cfg(feature = "ettin")]
     fn score_pairs_idx(&self, idx: usize, pairs: &[(String, String)]) -> Result<Vec<f32>, Box<dyn std::error::Error>> {
         if pairs.is_empty() {
             return Ok(vec![]);
         }
         let mut seqs: Vec<Vec<i64>> = Vec::with_capacity(pairs.len());
         for (a, b) in pairs {
-            let enc = self.tokenizer.encode((a.as_str(), b.as_str()), true)
+            let enc = self.tokenizer.as_ref().expect("tokenizer loaded with ONNX sessions").encode((a.as_str(), b.as_str()), true)
                 .map_err(|e| format!("tokenize: {e}"))?;
             let mut ids: Vec<i64> = enc.get_ids().iter().map(|i| *i as i64).collect();
             ids.truncate(self.max_len);
@@ -203,7 +246,7 @@ impl EttinScorer {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "ettin"))]
 mod tests {
     use super::*;
 

@@ -12,7 +12,7 @@ pub struct Table {
     pub scales: Vec<f32>,
     pub data: Vec<i8>,
     pub index: HashMap<String, u32>,
-    pub word_cache: std::sync::Mutex<HashMap<String, Vec<u32>>>,
+    pub word_cache: std::sync::RwLock<HashMap<String, Vec<u32>>>,
 }
 
 impl Table {
@@ -48,7 +48,7 @@ impl Table {
             scales,
             data,
             index,
-            word_cache: std::sync::Mutex::new(HashMap::new()),
+            word_cache: std::sync::RwLock::new(HashMap::new()),
         })
     }
 
