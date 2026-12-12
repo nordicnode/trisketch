@@ -1,0 +1,13 @@
+{
+  "heldout_move_accuracy": 0.9303054032889585,
+  "temperature": 0.35,
+  "ece_raw": 0.3028847628376472,
+  "ece_fitted": 0.02018460441504982,
+  "games": 20,
+  "score_mean": 27.5,
+  "score_median": 29.5,
+  "score_max": 42,
+  "latency_ms_p50": 0.876787999914086,
+  "latency_ms_p95": 2.4119260006045806,
+  "decisions": 6539
+}

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TriSketch Snake — decision engine demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#101418; color:#e8edf2; margin:2rem; }
+  .wrap { display:flex; gap:2rem; flex-wrap:wrap; align-items:flex-start; }
+  canvas { background:#171d24; border:1px solid #2b3540; border-radius:8px; }
+  .panel { min-width:300px; }
+  .bar { height:14px; background:#232c36; border-radius:4px; margin:2px 0 8px; position:relative; }
+  .bar > div { height:100%; background:#4cc38a; border-radius:4px; transition:width .08s; }
+  .bar.masked > div { background:#e5484d; }
+  button { background:#232c36; color:#e8edf2; border:1px solid #3a4654; border-radius:6px; padding:.45rem .9rem; cursor:pointer; }
+  .stat { font-variant-numeric: tabular-nums; }
+  code { background:#232c36; padding:.1rem .35rem; border-radius:4px; }
+</style>
+</head>
+<body>
+<h1>TriSketch Snake</h1>
+<p>Every move is one <code>POST /v1/decide</code> against the compiled Snake
+Decision Pack (<code>domain_id: "snake"</code>), trained on teacher-solver games.
+A deterministic safety mask vetoes moves that hit a wall/body or reverse —
+the engine ranks, the mask guarantees legality.</p>
+<p>Run the engine first:
+<code>./serve/sketch/target/release/trisketch serve data/packs/snake.pack.json 127.0.0.1:8787</code></p>
+<div class="wrap">
+  <canvas id="board" width="420" height="420"></canvas>
+  <div class="panel">
+    <div id="bars"></div>
+    <p class="stat" id="stats">score 0 · length 3 · decisions 0 · median latency —</p>
+    <p class="stat" id="action"></p>
+    <button id="toggle">Pause</button>
+    <button id="reset">Reset</button>
+    <label>speed <input id="speed" type="range" min="1" max="30" value="8"></label>
+  </div>
+</div>
+<script>
+const W=14,H=14,CELL=30,DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const OPP={up:'down',down:'up',left:'right',right:'left'};
+let snake,food,heading,score,decisions,latencies,running=true,timer=null;
+const cv=document.getElementById('board'),ctx=cv.getContext('2d');
+
+function placeFood(){const free=[];for(let x=0;x<W;x++)for(let y=0;y<H;y++)
+  if(!snake.some(s=>s[0]===x&&s[1]===y))free.push([x,y]);
+  return free[Math.floor(Math.random()*free.length)];}
+function reset(){snake=[[7,7],[6,7],[5,7]];heading='right';score=0;decisions=0;latencies=[];food=placeFood();draw();}
+function bucket(v,cuts){for(let i=0;i<cuts.length;i++)if(v<=cuts[i])return i;return cuts.length;}
+function flood(start,blocked){const seen=new Set([start.join(',')]),q=[start];
+  while(q.length){const[x,y]=q.pop();for(const[dx,dy]of Object.values(DIRS)){
+    const n=[x+dx,y+dy],k=n.join(',');
+    if(seen.has(k)||blocked.has(k)||n[0]<0||n[1]<0||n[0]>=W||n[1]>=H)continue;
+    seen.add(k);q.push(n);}}return seen.size;}
+// Must match encode() in train_snake_pack.py
+function encode(){const[hx,hy]=snake[0],[fx,fy]=food,dx=fx-hx,dy=fy-hy;
+  const toks=[`heading${heading}`,`length${bucket(snake.length,[3,6,10,16,24,36])}`];
+  if(dy<0)toks.push('foodnorth'); if(dy>0)toks.push('foodsouth');
+  if(dx<0)toks.push('foodwest'); if(dx>0)toks.push('foodeast');
+  if(dy===0)toks.push('foodsamerow'); if(dx===0)toks.push('foodsamecol');
+  toks.push(`fooddx${bucket(Math.abs(dx),[1,2,3,5,8,12])}`);
+  toks.push(`fooddy${bucket(Math.abs(dy),[1,2,3,5,8,12])}`);
+  toks.push(`fooddist${bucket(Math.abs(dx)+Math.abs(dy),[1,2,4,7,11,16])}`);
+  const body=new Set(snake.slice(0,-1).map(s=>s.join(',')));
+  for(const[name,[ddx,ddy]]of Object.entries(DIRS)){
+    const nxt=[hx+ddx,hy+ddy];
+    if(name===OPP[heading])toks.push(`reverse${name}`);
+    else if(nxt[0]<0||nxt[1]<0||nxt[0]>=W||nxt[1]>=H||body.has(nxt.join(',')))toks.push(`danger${name}`);
+    else{toks.push(`clear${name}`);
+      toks.push(`space${name}${bucket(flood(nxt,body),[2,5,12,30,70,130])}`);}
+    const dist={up:hy,down:H-1-hy,left:hx,right:W-1-hx}[name];
+    toks.push(`wall${name}${bucket(dist,[0,1,2,4,7])}`);}
+  const[tx,ty]=snake[snake.length-1];
+  if(ty<hy)toks.push('tailnorth'); if(ty>hy)toks.push('tailsouth');
+  if(tx<hx)toks.push('tailwest'); if(tx>hx)toks.push('taileast');
+  return toks.join(' ');}
+function legal(name){if(name===OPP[heading])return false;
+  const[dx,dy]=DIRS[name],n=[snake[0][0]+dx,snake[0][1]+dy];
+  return n[0]>=0&&n[1]>=0&&n[0]<W&&n[1]<H&&!snake.slice(0,-1).some(s=>s[0]===n[0]&&s[1]===n[1]);}
+async function decide(){
+  const t0=performance.now();
+  const r=await fetch('http://127.0.0.1:8787/v1/decide',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({domain_id:'snake',state:encode(),questions:{move:{
+      type:'choice',instructions:'Which direction should the snake move?',
+      criteria:{up:'move up',down:'move down',left:'move left',right:'move right'}}}})});
+  const j=await r.json(),a=j.answers.move;
+  latencies.push(performance.now()-t0);decisions++;
+  const ranked=Object.entries(a.probabilities).sort((x,y)=>y[1]-x[1]);
+  const pick=(ranked.find(([n])=>legal(n))||ranked[0])[0];
+  document.getElementById('bars').innerHTML=ranked.map(([n,p])=>
+    `<div>${n} ${(p*100).toFixed(1)}%${legal(n)?'':' (masked)'}</div>
+     <div class="bar${legal(n)?'':' masked'}"><div style="width:${p*100}%"></div></div>`).join('');
+  const sorted=[...latencies].sort((x,y)=>x-y);
+  document.getElementById('stats').textContent=
+    `score ${score} · length ${snake.length} · decisions ${decisions} · `+
+    `median latency ${sorted[Math.floor(sorted.length/2)].toFixed(2)} ms · `+
+    `server ${j.latency_ms.toFixed(3)} ms`;
+  document.getElementById('action').textContent=
+    `engine: ${a.answer} (p_correct ${a.p_correct.toFixed(3)}, ${a.action}, ${a.path}) → played ${pick}`;
+  return pick;}
+function draw(){ctx.clearRect(0,0,420,420);
+  ctx.fillStyle='#e5484d';ctx.fillRect(food[0]*CELL+3,food[1]*CELL+3,CELL-6,CELL-6);
+  snake.forEach((s,i)=>{ctx.fillStyle=i===0?'#4cc38a':'#2f7d57';
+    ctx.fillRect(s[0]*CELL+2,s[1]*CELL+2,CELL-4,CELL-4);});}
+async function tick(){if(!running)return;
+  let move;try{move=await decide();}catch(e){
+    document.getElementById('action').textContent='engine unreachable — start the server (see above)';return;}
+  heading=move;const[dx,dy]=DIRS[move],head=[snake[0][0]+dx,snake[0][1]+dy];
+  if(head[0]<0||head[1]<0||head[0]>=W||head[1]>=H||
+     snake.slice(0,-1).some(s=>s[0]===head[0]&&s[1]===head[1])){
+    document.getElementById('action').textContent+=` · game over, final score ${score}`;running=false;return;}
+  snake.unshift(head);
+  if(head[0]===food[0]&&head[1]===food[1]){score++;food=placeFood();}else snake.pop();
+  draw();schedule();}
+function schedule(){clearTimeout(timer);
+  timer=setTimeout(tick,1000/document.getElementById('speed').value);}
+document.getElementById('toggle').onclick=e=>{running=!running;
+  e.target.textContent=running?'Pause':'Resume';if(running)schedule();};
+document.getElementById('reset').onclick=()=>{reset();running=true;schedule();};
+reset();schedule();
+</script>
+</body>
+</html>
