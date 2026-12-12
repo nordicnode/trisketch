@@ -36,6 +36,9 @@ tables = {
     "lib_ft": (np.load("/tmp/opencode/bgeft_lib_table.npy"), load_tokens("/tmp/opencode/bgeft_lib_tokens.txt")),
     "lib_base": (np.load("/tmp/opencode/bgebase_lib_table.npy"), load_tokens("/tmp/opencode/bgebase_lib_tokens.txt")),
 }
+if (ROOT / "models/tokenlearn_table.npy").exists():
+    tables["tokenlearn_ft"] = (np.load(ROOT / "models/tokenlearn_table.npy"),
+                               load_tokens(str(ROOT / "models/tokenlearn_tokens.txt")))
 
 def encode_with(table, tokens_list, texts):
     tok2row = {t: i for i, t in enumerate(tokens_list)}

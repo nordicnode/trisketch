@@ -56,6 +56,19 @@ distillation of a new static table was worse than Potion on every regime
 | Hardware floor | CPU-only <500 MB (Pi-class simulated) | hosted only | GPU-class for interactive use |
 | Marginal cost | ~electricity | $0.042/M tok | self-host compute |
 
+## Improvement round 3 (2026-12-11)
+
+- Ettin-68M TD specialist: 62.3% → 66.2% → 66.9% → **69.7%** over 4 epochs
+  (macro 72.4%); training stopped by user decision before completion
+  (two shell-timeout kills cost ~40 min; relaunched detached, then
+  stopped). Below the pre-set adoption gate (≥75.5% pure) and behind the
+  32M trajectory at matched epochs — **not adopted**; best checkpoint
+  kept at `models/ettin68-td-best.pt` (gitignored) if resumed later.
+- Ordinal-loss variant and Tokenlearn table training: scripts prepared
+  (`train/ettin_ordinal.py`, `train/tokenlearn_table.py`,
+  `eval/table_eval2.py` tokenlearn entry) but **not run** — stopped
+  with the 68M run per user direction.
+
 ## Honest gaps remaining
 
 1. Zero-shot generalist quality (Jev 0.726) — structural: bag-of-ngrams

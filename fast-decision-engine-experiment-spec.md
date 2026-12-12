@@ -959,6 +959,20 @@ server dynamic TD accuracy 32.4%→35.8%, noul subset 39.8%→50.0%.
 fixed during verification: noul cache groups must be [true,false]
 ordered (TD criteria JSON lists {false,true}).
 
+## Appendix I — Ettin-68M attempt, stopped (2026-12-11)
+
+Ettin-68M TD fine-tune (batch 4, lr 2e-5→1e-5): epoch accuracies
+62.3% → 66.2% → 66.9% → 69.7% (macro 72.4%). Two harness timeout kills
+(1800 s shell limit terminates even backgrounded process groups) cost
+~40 min; relaunched detached via setsid/nohup, then stopped by user
+decision at epoch 4 of 7 planned. Below the pre-registered adoption
+gate (≥75.5% pure TD) and behind the 32M trajectory at matched epochs —
+not adopted. Checkpoint preserved locally
+(`models/ettin68-td-best.pt`, gitignored); resume with
+`RESUME=1 EPOCHS=N .venv-gpu/bin/python train/ettin68_td.py` under
+setsid/nohup. Ordinal-loss and Tokenlearn variants were prepared but
+not run (see MODEL_CARD next levers).
+
 ---
 
 *v2 experiment design, 2026-12-11. Latency budgets in §4 are roofline-checked
