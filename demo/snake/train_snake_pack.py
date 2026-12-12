@@ -271,6 +271,15 @@ def main():
     rng.shuffle(data["train"])
     data["train"] = data["train"][:25000]
     print("train subsampled to", len(data["train"]))
+    if "--dagger" in sys.argv:
+        dagger = [tuple(r) for r in json.loads(
+            Path(sys.argv[sys.argv.index("--dagger") + 1]).read_text())]
+        # weight engine-visited states double: they are the distribution
+        # the deployed policy actually creates
+        rng.shuffle(dagger)
+        dagger = dagger[:25000]
+        data["train"] = data["train"] + dagger + dagger
+        print(f"aggregated {len(dagger)} DAgger states x2 -> train {len(data['train'])}")
     ref = AssetSketcher()
     options = [(n, f"move {n}") for n, _ in DIRS]
     pack = compile_pack(
