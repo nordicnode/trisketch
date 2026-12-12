@@ -1,0 +1,36 @@
+{
+  "micro": 0.6815,
+  "macro": 0.6815,
+  "per_type": {
+    "choice": 0.68,
+    "noul": 0.785,
+    "score": 0.605
+  },
+  "per_head": {
+    "agent_trace_observability:action": 0.68,
+    "agent_trace_observability:needs_review": 0.9,
+    "agent_trace_observability:outcome": 0.72,
+    "agent_trace_observability:risk": 0.75,
+    "agent_trace_observability:urgency": 0.63,
+    "customer_service:action": 0.62,
+    "customer_service:category": 0.87,
+    "customer_service:churn_risk": 0.64,
+    "customer_service:needs_human": 0.74,
+    "customer_service:urgency": 0.62,
+    "invoice_processing:discrepancy_severity": 0.52,
+    "invoice_processing:disposition": 0.44,
+    "invoice_processing:duplicate": 0.89,
+    "invoice_processing:matches_order": 0.63,
+    "invoice_processing:urgency": 0.57,
+    "security_incidents:credential_compromise": 0.77,
+    "security_incidents:disposition": 0.75,
+    "security_incidents:severity": 0.57,
+    "security_incidents:true_positive": 0.78,
+    "security_incidents:urgency": 0.54
+  },
+  "latency_ms": {
+    "p50": 1.0578154979157262,
+    "p95": 1.4409175968467018,
+    "p99": 1.781072782541741
+  }
+}

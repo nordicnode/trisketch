@@ -1,0 +1,14 @@
+{
+  "potion": {
+    "banking_fixed_lr": 0.8866883116883116,
+    "banking_novel_dense": 0.75875,
+    "clinc_dense": 0.582,
+    "td_zero_shot_dense": 0.306
+  },
+  "bge_ft_distilled": {
+    "banking_fixed_lr": 0.862012987012987,
+    "banking_novel_dense": 0.65125,
+    "clinc_dense": 0.37422222222222223,
+    "td_zero_shot_dense": 0.318
+  }
+}

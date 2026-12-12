@@ -1,0 +1,28 @@
+{
+  "identical_latency_case": [
+    true,
+    {
+      "champ_acc": 0.9074675324675324,
+      "cand_acc": 0.9074675324675324,
+      "champ_brier": 0.13886890727091433,
+      "cand_brier": 0.13886890727091433,
+      "champ_ece": 0.018185449723834353,
+      "cand_ece": 0.018185449723834353,
+      "latency_ok": true,
+      "delta_acc": 0.0
+    }
+  ],
+  "desc_fused_candidate": [
+    false,
+    {
+      "champ_acc": 0.9074675324675324,
+      "cand_acc": 0.5642857142857143,
+      "champ_brier": 0.13886890727091433,
+      "cand_brier": 0.5930447266760986,
+      "champ_ece": 0.018185449723834353,
+      "cand_ece": 0.06411278693739211,
+      "latency_ok": true,
+      "delta_acc": -0.34318181818181814
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "version": "sealed-v1",
+  "built": "2026-12-11 by eval/sealed_build.py",
+  "slices": {
+    "clinc_test": {
+      "path": "eval/sealed/clinc_test.jsonl",
+      "n": 4500,
+      "sha256": "9c33b80179866482606e57e9cf7a88dca34cf3268eb2c4c11d763c21f15c7f90"
+    },
+    "banking77_test": {
+      "path": "eval/sealed/banking77_test.jsonl",
+      "n": 3080,
+      "sha256": "c5efda60349038e2bf80549be42f47d0caf6b161b2bf14e9204de2e11d30e00c"
+    },
+    "news20_test": {
+      "path": "eval/sealed/news20_test.jsonl",
+      "n": 7532,
+      "sha256": "7086c96740c5fe5f94b80093a1f69c41286f1b6f5b1e37dcbff84868b940a6d9"
+    },
+    "fictional": {
+      "path": "eval/sealed/fictional.jsonl",
+      "n": 640,
+      "sha256": "6a26dd2a6da981bc5bb0339ec373009db9d2642881999d89b06a0fbf75f66e36"
+    }
+  },
+  "roles": {
+    "clinc_test": "selection-sealed (attempt budget 6; attempt#1 = residual_h3 research)",
+    "fictional": "selection-sealed (attempt budget 6)",
+    "banking77_test": "reporting-only (used throughout development)",
+    "news20_test": "reporting-only"
+  },
+  "contamination_vs_banking77_packtrain": {
+    "clinc": {
+      "docs": 4500,
+      "docs_sharing_8gram_with_packtrain": 15,
+      "frac": 0.0033333333333333335
+    },
+    "fictional": {
+      "docs": 640,
+      "docs_sharing_8gram_with_packtrain": 0,
+      "frac": 0.0
+    }
+  }
+}

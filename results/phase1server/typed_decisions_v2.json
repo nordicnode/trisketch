@@ -1,0 +1,106 @@
+{
+  "specialist_v2_micro": 0.6875,
+  "specialist_v2_macro": 0.6875,
+  "per_head": {
+    "agent_trace_observability:action": {
+      "acc": 0.68,
+      "config": "denseStruct2",
+      "val_acc": 0.8166666666666667
+    },
+    "agent_trace_observability:needs_review": {
+      "acc": 0.91,
+      "config": "denseStruct2",
+      "val_acc": 0.8666666666666667
+    },
+    "agent_trace_observability:outcome": {
+      "acc": 0.72,
+      "config": "denseStruct2",
+      "val_acc": 0.8166666666666667
+    },
+    "agent_trace_observability:risk": {
+      "acc": 0.75,
+      "config": "denseStruct2",
+      "val_acc": 0.8333333333333334
+    },
+    "agent_trace_observability:urgency": {
+      "acc": 0.63,
+      "config": "denseStruct2",
+      "val_acc": 0.7
+    },
+    "customer_service:action": {
+      "acc": 0.57,
+      "config": "dense+tfidf",
+      "val_acc": 0.65
+    },
+    "customer_service:category": {
+      "acc": 0.93,
+      "config": "tfidf",
+      "val_acc": 0.9333333333333333
+    },
+    "customer_service:churn_risk": {
+      "acc": 0.6,
+      "config": "dense",
+      "val_acc": 0.6666666666666666
+    },
+    "customer_service:needs_human": {
+      "acc": 0.74,
+      "config": "denseStruct2",
+      "val_acc": 0.8
+    },
+    "customer_service:urgency": {
+      "acc": 0.63,
+      "config": "tfidf",
+      "val_acc": 0.5166666666666667
+    },
+    "invoice_processing:discrepancy_severity": {
+      "acc": 0.53,
+      "config": "tfidf",
+      "val_acc": 0.55
+    },
+    "invoice_processing:disposition": {
+      "acc": 0.44,
+      "config": "sparse",
+      "val_acc": 0.5666666666666667
+    },
+    "invoice_processing:duplicate": {
+      "acc": 0.89,
+      "config": "dense",
+      "val_acc": 0.9166666666666666
+    },
+    "invoice_processing:matches_order": {
+      "acc": 0.62,
+      "config": "sparse",
+      "val_acc": 0.75
+    },
+    "invoice_processing:urgency": {
+      "acc": 0.72,
+      "config": "gbm",
+      "val_acc": 0.7
+    },
+    "security_incidents:credential_compromise": {
+      "acc": 0.73,
+      "config": "gbm",
+      "val_acc": 0.7833333333333333
+    },
+    "security_incidents:disposition": {
+      "acc": 0.76,
+      "config": "tfidf",
+      "val_acc": 0.6666666666666666
+    },
+    "security_incidents:severity": {
+      "acc": 0.57,
+      "config": "sparse",
+      "val_acc": 0.5
+    },
+    "security_incidents:true_positive": {
+      "acc": 0.78,
+      "config": "sparse",
+      "val_acc": 0.8333333333333334
+    },
+    "security_incidents:urgency": {
+      "acc": 0.55,
+      "config": "tfidf",
+      "val_acc": 0.55
+    }
+  }
+}

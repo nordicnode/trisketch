@@ -1,0 +1,6 @@
+{
+  "acc": 0.912,
+  "ece": 0.02604739583003759,
+  "conformal_coverage": 0.912,
+  "mean_set_size": 1.018
+}

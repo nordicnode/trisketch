@@ -1,0 +1,14 @@
+{
+  "whole_fused": {
+    "micro": 0.315,
+    "macro": 0.315
+  },
+  "struct_fused": {
+    "micro": 0.319,
+    "macro": 0.319
+  },
+  "dense_only": {
+    "micro": 0.307,
+    "macro": 0.307
+  }
+}

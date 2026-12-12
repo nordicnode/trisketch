@@ -1,0 +1,230 @@
+{
+  "frozen77": [
+    {
+      "epoch": 0,
+      "fixed_acc": 0.00487012987012987,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 1,
+      "fixed_acc": 0.5876623376623377,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 2,
+      "fixed_acc": 0.6571428571428571,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 3,
+      "fixed_acc": 0.6970779220779221,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 4,
+      "fixed_acc": 0.7168831168831169,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 5,
+      "fixed_acc": 0.7353896103896104,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 6,
+      "fixed_acc": 0.7519480519480519,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 7,
+      "fixed_acc": 0.762012987012987,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 8,
+      "fixed_acc": 0.7740259740259741,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 9,
+      "fixed_acc": 0.7873376623376623,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 10,
+      "fixed_acc": 0.7928571428571428,
+      "zero_shot_held": 0.75875
+    }
+  ],
+  "ft77": [
+    {
+      "epoch": 0,
+      "fixed_acc": 0.009415584415584415,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 1,
+      "fixed_acc": 0.5996753246753247,
+      "zero_shot_held": 0.76375
+    },
+    {
+      "epoch": 2,
+      "fixed_acc": 0.6659090909090909,
+      "zero_shot_held": 0.77
+    },
+    {
+      "epoch": 3,
+      "fixed_acc": 0.7081168831168831,
+      "zero_shot_held": 0.775
+    },
+    {
+      "epoch": 4,
+      "fixed_acc": 0.7331168831168832,
+      "zero_shot_held": 0.77875
+    },
+    {
+      "epoch": 5,
+      "fixed_acc": 0.7519480519480519,
+      "zero_shot_held": 0.78
+    },
+    {
+      "epoch": 6,
+      "fixed_acc": 0.7707792207792208,
+      "zero_shot_held": 0.7825
+    },
+    {
+      "epoch": 7,
+      "fixed_acc": 0.7840909090909091,
+      "zero_shot_held": 0.785
+    },
+    {
+      "epoch": 8,
+      "fixed_acc": 0.7996753246753247,
+      "zero_shot_held": 0.7875
+    },
+    {
+      "epoch": 9,
+      "fixed_acc": 0.8126623376623376,
+      "zero_shot_held": 0.79
+    },
+    {
+      "epoch": 10,
+      "fixed_acc": 0.8185064935064935,
+      "zero_shot_held": 0.79375
+    }
+  ],
+  "frozen57": [
+    {
+      "epoch": 0,
+      "fixed_acc": 0.042105263157894736,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 1,
+      "fixed_acc": 0.5565789473684211,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 2,
+      "fixed_acc": 0.6307017543859649,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 3,
+      "fixed_acc": 0.6859649122807018,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 4,
+      "fixed_acc": 0.712280701754386,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 5,
+      "fixed_acc": 0.7399122807017544,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 6,
+      "fixed_acc": 0.7557017543859649,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 7,
+      "fixed_acc": 0.775438596491228,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 8,
+      "fixed_acc": 0.7890350877192982,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 9,
+      "fixed_acc": 0.8021929824561403,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 10,
+      "fixed_acc": 0.8214912280701754,
+      "zero_shot_held": 0.75875
+    }
+  ],
+  "ft57": [
+    {
+      "epoch": 0,
+      "fixed_acc": 0.02236842105263158,
+      "zero_shot_held": 0.75875
+    },
+    {
+      "epoch": 1,
+      "fixed_acc": 0.5649122807017544,
+      "zero_shot_held": 0.76
+    },
+    {
+      "epoch": 2,
+      "fixed_acc": 0.6543859649122807,
+      "zero_shot_held": 0.76375
+    },
+    {
+      "epoch": 3,
+      "fixed_acc": 0.7004385964912281,
+      "zero_shot_held": 0.76875
+    },
+    {
+      "epoch": 4,
+      "fixed_acc": 0.7271929824561404,
+      "zero_shot_held": 0.77
+    },
+    {
+      "epoch": 5,
+      "fixed_acc": 0.7583333333333333,
+      "zero_shot_held": 0.77125
+    },
+    {
+      "epoch": 6,
+      "fixed_acc": 0.7741228070175439,
+      "zero_shot_held": 0.77375
+    },
+    {
+      "epoch": 7,
+      "fixed_acc": 0.7942982456140351,
+      "zero_shot_held": 0.7725
+    },
+    {
+      "epoch": 8,
+      "fixed_acc": 0.8070175438596491,
+      "zero_shot_held": 0.7725
+    },
+    {
+      "epoch": 9,
+      "fixed_acc": 0.8245614035087719,
+      "zero_shot_held": 0.77375
+    },
+    {
+      "epoch": 10,
+      "fixed_acc": 0.8403508771929824,
+      "zero_shot_held": 0.775
+    }
+  ]
+}

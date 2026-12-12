@@ -1,0 +1,19 @@
+# build artefacts & environments
+serve/sketch/target/
+.venv*/
+__pycache__/
+*.pyc
+
+# trained checkpoints / exported models (regenerable: see train/ scripts)
+models/
+
+# downloaded datasets (regenerable: python data/download_data.py)
+data/banking77/
+data/typed_decisions/
+data/tasksource_td/
+data/*.jsonl
+data/clinc_data_full.json
+eval/sealed/*.jsonl
+!data/packs/
+data/packs/*.pack.json
+!data/packs/*.pack.json

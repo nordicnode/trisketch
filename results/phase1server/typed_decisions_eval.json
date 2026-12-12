@@ -1,0 +1,148 @@
+{
+  "zero_shot_micro": 0.3545,
+  "specialist_micro_argmax": 0.676,
+  "specialist_micro_goldlabel": 0.681,
+  "specialist_macro_argmax": 0.6759999999999999,
+  "per_head": {
+    "agent_trace_observability:action": {
+      "acc_argmax": 0.68,
+      "acc_goldlabel": 0.7,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "choice"
+    },
+    "agent_trace_observability:needs_review": {
+      "acc_argmax": 0.91,
+      "acc_goldlabel": 0.91,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "noul"
+    },
+    "agent_trace_observability:outcome": {
+      "acc_argmax": 0.72,
+      "acc_goldlabel": 0.72,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "choice"
+    },
+    "agent_trace_observability:risk": {
+      "acc_argmax": 0.75,
+      "acc_goldlabel": 0.77,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "score"
+    },
+    "agent_trace_observability:urgency": {
+      "acc_argmax": 0.63,
+      "acc_goldlabel": 0.65,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "score"
+    },
+    "customer_service:action": {
+      "acc_argmax": 0.62,
+      "acc_goldlabel": 0.63,
+      "struct": false,
+      "w_dense": 1.0,
+      "type": "choice"
+    },
+    "customer_service:category": {
+      "acc_argmax": 0.87,
+      "acc_goldlabel": 0.86,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "choice"
+    },
+    "customer_service:churn_risk": {
+      "acc_argmax": 0.6,
+      "acc_goldlabel": 0.6,
+      "struct": false,
+      "w_dense": 1.0,
+      "type": "score"
+    },
+    "customer_service:needs_human": {
+      "acc_argmax": 0.74,
+      "acc_goldlabel": 0.76,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "noul"
+    },
+    "customer_service:urgency": {
+      "acc_argmax": 0.59,
+      "acc_goldlabel": 0.6,
+      "struct": false,
+      "w_dense": 1.0,
+      "type": "score"
+    },
+    "invoice_processing:discrepancy_severity": {
+      "acc_argmax": 0.52,
+      "acc_goldlabel": 0.52,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "score"
+    },
+    "invoice_processing:disposition": {
+      "acc_argmax": 0.44,
+      "acc_goldlabel": 0.44,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "choice"
+    },
+    "invoice_processing:duplicate": {
+      "acc_argmax": 0.89,
+      "acc_goldlabel": 0.89,
+      "struct": false,
+      "w_dense": 1.0,
+      "type": "noul"
+    },
+    "invoice_processing:matches_order": {
+      "acc_argmax": 0.62,
+      "acc_goldlabel": 0.62,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "noul"
+    },
+    "invoice_processing:urgency": {
+      "acc_argmax": 0.58,
+      "acc_goldlabel": 0.53,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "score"
+    },
+    "security_incidents:credential_compromise": {
+      "acc_argmax": 0.73,
+      "acc_goldlabel": 0.76,
+      "struct": true,
+      "w_dense": 0.5,
+      "type": "noul"
+    },
+    "security_incidents:disposition": {
+      "acc_argmax": 0.74,
+      "acc_goldlabel": 0.74,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "choice"
+    },
+    "security_incidents:severity": {
+      "acc_argmax": 0.57,
+      "acc_goldlabel": 0.58,
+      "struct": true,
+      "w_dense": 0.5,
+      "type": "score"
+    },
+    "security_incidents:true_positive": {
+      "acc_argmax": 0.78,
+      "acc_goldlabel": 0.8,
+      "struct": false,
+      "w_dense": 0.0,
+      "type": "noul"
+    },
+    "security_incidents:urgency": {
+      "acc_argmax": 0.54,
+      "acc_goldlabel": 0.54,
+      "struct": true,
+      "w_dense": 1.0,
+      "type": "score"
+    }
+  }
+}

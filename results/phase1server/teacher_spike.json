@@ -1,0 +1,8 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "tokens": 220,
+  "seconds": 32.06855392456055,
+  "tok_per_s": 6.860303103081527,
+  "json_lines": 4,
+  "parseable": 0
+}

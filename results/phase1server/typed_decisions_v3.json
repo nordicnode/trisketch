@@ -1,0 +1,110 @@
+{
+  "summary": {
+    "ens_all": {
+      "micro": 0.6795,
+      "macro": 0.6795
+    },
+    "ens_noGBM": {
+      "micro": 0.664,
+      "macro": 0.6639999999999999
+    },
+    "denseStruct": {
+      "micro": 0.694,
+      "macro": 0.694
+    },
+    "tfidf_only": {
+      "micro": 0.6065,
+      "macro": 0.6064999999999999
+    }
+  },
+  "per_head": {
+    "ens_all": {
+      "agent_trace_observability:action": 0.57,
+      "agent_trace_observability:needs_review": 0.88,
+      "agent_trace_observability:outcome": 0.62,
+      "agent_trace_observability:risk": 0.68,
+      "agent_trace_observability:urgency": 0.6,
+      "customer_service:action": 0.6,
+      "customer_service:category": 0.87,
+      "customer_service:churn_risk": 0.64,
+      "customer_service:needs_human": 0.7,
+      "customer_service:urgency": 0.62,
+      "invoice_processing:discrepancy_severity": 0.63,
+      "invoice_processing:disposition": 0.51,
+      "invoice_processing:duplicate": 0.89,
+      "invoice_processing:matches_order": 0.67,
+      "invoice_processing:urgency": 0.7,
+      "security_incidents:credential_compromise": 0.75,
+      "security_incidents:disposition": 0.74,
+      "security_incidents:severity": 0.59,
+      "security_incidents:true_positive": 0.8,
+      "security_incidents:urgency": 0.53
+    },
+    "ens_noGBM": {
+      "agent_trace_observability:action": 0.54,
+      "agent_trace_observability:needs_review": 0.83,
+      "agent_trace_observability:outcome": 0.58,
+      "agent_trace_observability:risk": 0.63,
+      "agent_trace_observability:urgency": 0.56,
+      "customer_service:action": 0.57,
+      "customer_service:category": 0.9,
+      "customer_service:churn_risk": 0.65,
+      "customer_service:needs_human": 0.71,
+      "customer_service:urgency": 0.62,
+      "invoice_processing:discrepancy_severity": 0.68,
+      "invoice_processing:disposition": 0.5,
+      "invoice_processing:duplicate": 0.89,
+      "invoice_processing:matches_order": 0.63,
+      "invoice_processing:urgency": 0.6,
+      "security_incidents:credential_compromise": 0.72,
+      "security_incidents:disposition": 0.77,
+      "security_incidents:severity": 0.56,
+      "security_incidents:true_positive": 0.78,
+      "security_incidents:urgency": 0.56
+    },
+    "denseStruct": {
+      "agent_trace_observability:action": 0.68,
+      "agent_trace_observability:needs_review": 0.91,
+      "agent_trace_observability:outcome": 0.72,
+      "agent_trace_observability:risk": 0.75,
+      "agent_trace_observability:urgency": 0.63,
+      "customer_service:action": 0.58,
+      "customer_service:category": 0.82,
+      "customer_service:churn_risk": 0.67,
+      "customer_service:needs_human": 0.74,
+      "customer_service:urgency": 0.62,
+      "invoice_processing:discrepancy_severity": 0.74,
+      "invoice_processing:disposition": 0.58,
+      "invoice_processing:duplicate": 0.89,
+      "invoice_processing:matches_order": 0.68,
+      "invoice_processing:urgency": 0.53,
+      "security_incidents:credential_compromise": 0.74,
+      "security_incidents:disposition": 0.75,
+      "security_incidents:severity": 0.53,
+      "security_incidents:true_positive": 0.78,
+      "security_incidents:urgency": 0.54
+    },
+    "tfidf_only": {
+      "agent_trace_observability:action": 0.4,
+      "agent_trace_observability:needs_review": 0.71,
+      "agent_trace_observability:outcome": 0.42,
+      "agent_trace_observability:risk": 0.41,
+      "agent_trace_observability:urgency": 0.44,
+      "customer_service:action": 0.54,
+      "customer_service:category": 0.93,
+      "customer_service:churn_risk": 0.63,
+      "customer_service:needs_human": 0.7,
+      "customer_service:urgency": 0.63,
+      "invoice_processing:discrepancy_severity": 0.53,
+      "invoice_processing:disposition": 0.41,
+      "invoice_processing:duplicate": 0.89,
+      "invoice_processing:matches_order": 0.56,
+      "invoice_processing:urgency": 0.58,
+      "security_incidents:credential_compromise": 0.71,
+      "security_incidents:disposition": 0.76,
+      "security_incidents:severity": 0.55,
+      "security_incidents:true_positive": 0.78,
+      "security_incidents:urgency": 0.55
+    }
+  }
+}

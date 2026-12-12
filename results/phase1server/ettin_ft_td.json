@@ -1,0 +1,12 @@
+{
+  "best_test_acc": 0.744,
+  "per_type": {
+    "choice": 0.735,
+    "agent_trace_observability": 0.748,
+    "noul": 0.825,
+    "score": 0.69,
+    "customer_service": 0.722,
+    "invoice_processing": 0.796,
+    "security_incidents": 0.71
+  }
+}

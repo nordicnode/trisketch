@@ -1,0 +1,23 @@
+{
+  "experiment": "phase0prime-banking77",
+  "data": {
+    "dataset": "banking77 (HF, CC-BY-4.0)",
+    "train": "data/banking77_train.jsonl",
+    "test": "data/banking77_test.jsonl",
+    "labels": "data/banking77_labels.txt",
+    "splits": "official train/test; novel-label holdout = 20 labels, seed 0"
+  },
+  "sketch": {
+    "dense_table": "minishlab/potion-base-8M (MIT), INT8 exported, dim 256",
+    "sparse": {"buckets": 32768, "word_ngrams": [1, 2], "char_wb": [3, 4, 5], "hash": "fnv1a64 signed"},
+    "fusion_alpha_dense": 0.75
+  },
+  "pack": {
+    "path": "data/packs/banking77.pack.json",
+    "exemplars_per_option": 10,
+    "sparse_head_top_buckets": 256,
+    "blend_desc_centroid": 0.3
+  },
+  "hardware": "i5-9400 (6c AVX2), 16GB RAM, GTX 1660 Super (unused in sketch path)",
+  "scripts": ["train/baselines_banking77.py", "eval/pack_eval.py", "train/parity_check.py"]
+}

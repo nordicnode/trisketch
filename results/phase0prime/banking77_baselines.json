@@ -1,0 +1,53 @@
+{
+  "held_out_labels": [
+    1,
+    2,
+    4,
+    11,
+    16,
+    19,
+    30,
+    35,
+    37,
+    40,
+    42,
+    43,
+    44,
+    46,
+    49,
+    53,
+    54,
+    62,
+    69,
+    72
+  ],
+  "accuracies": {
+    "A_static_lr": 0.8961038961038961,
+    "A_sparse_lr": 0.9025974025974026,
+    "A_tfidf_lr": 0.9113636363636364,
+    "A_dense_centroid": 0.7964285714285714,
+    "A_sparse_centroid": 0.7837662337662338,
+    "A_fused_centroid_a0.5": 0.8159090909090909,
+    "A_fused_centroid_a0.65": 0.814935064935065,
+    "A_fused_centroid_a0.75": 0.8155844155844156,
+    "A_fused_centroid_a0.85": 0.8152597402597402,
+    "B_dense_proto": 0.75875,
+    "B_sparse_proto": 0.68,
+    "B_tfidf_proto": 0.61875,
+    "B_fused_proto_a0.5": 0.7025,
+    "B_fused_proto_a0.65": 0.75,
+    "B_fused_proto_a0.75": 0.755,
+    "B_fused_proto_a0.85": 0.75875,
+    "B_fused075_vs_dense_paired": {
+      "delta": -0.003750000000000031,
+      "ci95": [
+        -0.018750000000000044,
+        0.011249999999999982
+      ]
+    },
+    "lat_static_encode_ms_doc": 0.2244114899986016,
+    "lat_sparse_sketch_ms_doc": 0.22715551999908712
+  },
+  "n_test": 3080,
+  "n_test_novel": 800
+}

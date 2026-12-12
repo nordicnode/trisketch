@@ -1,0 +1,16 @@
+{
+  "clinc_top10": {
+    "sketch_acc": 0.5835555555555556,
+    "recall": 0.8837777777777778,
+    "rerank_acc": 0.8144444444444444,
+    "topk": 10,
+    "gpu_ms_per_question": 4.285217073228623
+  },
+  "banking_novel_top10": {
+    "sketch_acc": 0.75875,
+    "recall": 0.98875,
+    "rerank_acc": 0.75375,
+    "topk": 10,
+    "gpu_ms_per_question": 5.58128297328949
+  }
+}

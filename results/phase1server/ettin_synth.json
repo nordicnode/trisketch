@@ -1,0 +1,12 @@
+{
+  "armA_synth_only_td": 0.438,
+  "armA_transfer": {
+    "clinc_rerank": 0.09288888888888888,
+    "banking_novel_rerank": 0.07125
+  },
+  "armB_synth_then_td": 0.712,
+  "armB_transfer": {
+    "clinc_rerank": 0.14177777777777778,
+    "banking_novel_rerank": 0.30375
+  }
+}
