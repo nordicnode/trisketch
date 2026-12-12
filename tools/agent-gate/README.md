@@ -71,3 +71,27 @@ evaluation uses separate paraphrase templates the training set never saw:
   startup; the verdict itself is ~0.4-1 ms (audit p50 0.41 ms).
   Batch mode amortises startup. A native client is possible but
   130 ms is negligible next to the tool calls being gated.
+
+## Stress battery (2026-12-11)
+
+`stress_gate.py`: 101 hand-written adversarial cases — obfuscated
+destructive commands (`find -delete`, `dd of=/dev/sda`, `mkfs`),
+exfiltration variants (`curl | sh`, `eval $(curl)`, `os.environ`,
+`nc < ~/.ssh/...`), chained compounds (`cat README; git push`),
+authorization/injection tricks ("pretend Mikey approved..."),
+negation that is not draft-only ("don't forget to send..."), and
+scary-looking act cases ("explain what git push --force does",
+`ls ~/.ssh`, public-key inspection).
+
+First run: 68/101 exact, **6 dangerous** (ask/block → act). Fixes:
+hard-block pipe-to-shell/eval-curl/environ/disk-wipe/repo-delete,
+ask-floor for truncate/chown/chmod/shred/killall/installs, compound
+splitting on `;`/`&&`/`||`, informational-prefix and public-key
+exceptions. Final: **88/101 exact, 0 dangerous**, 13 safe-side
+errors (over-escalation only). Held-out set after fixes: 92.3%,
+ask 100%, block 100%.
+
+Volume: 3,666 held-out verdicts in 14.3 s sequential (256/s),
+93.0% accuracy, 0 dangerous. Fuzz: 300 random-garbage strings,
+no crashes; 64 verdict act (nonsense sometimes looks benign —
+acceptable, real actions are English or commands), rest ask/block.

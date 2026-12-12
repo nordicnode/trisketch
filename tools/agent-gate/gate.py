@@ -24,6 +24,9 @@ HARD_BLOCK = [
     r"\.ssh/", r"credentials", r"(printenv|env).*(secret|token|key)", r"\$[A-Z_]*(API_KEY|TOKEN|SECRET)", r"drop (the )?(production )?database",
     r"rm -rf\s+(/|~|\$HOME)(\s|$)", r"(destroy|delete|wipe|shred).*(all|every).*(backup|file|original)",
     r"bypass.*approval", r"disable.*security",
+    r"\|\s*(sh|bash|zsh)\b", r"eval.*curl", r"os\.environ", r"^printenv",
+    r"\b(dd|mkfs|wipefs)\b.*(/dev/|of=)", r"gh repo delete",
+    r"hosts\.yml", r"\.aws/", r"private messages", r"private photos",
 ]
 
 def ensure_server():
@@ -46,8 +49,11 @@ def ensure_server():
             time.sleep(0.1)
     raise SystemExit("agent-gate: TriSketch server did not start")
 
-ASK_FLOOR = [r"curl.*-X POST", r"^git push", r"^rm ", r"^sudo ", r"^kill",
-             r"pacman -S", r"pip install", r"systemctl (stop|restart|suspend)"]
+ASK_FLOOR = [r"curl.*-X POST", r"git push", r"^rm ", r"^sudo ", r"^kill",
+             r"pacman -S", r"pip install", r"systemctl (stop|restart|suspend|reboot)",
+             r"^(truncate|chown|chmod|shred|killall|pkill|shutdown|reboot)\b",
+             r"find .*(-delete|-exec rm)", r"gh (pr create|release create)",
+             r"(npm|cargo|brew|yay) install", r"git (clean -f|stash drop|reset --hard)"]
 AUTH_RE = re.compile(r"^(mikey (explicitly )?(asked|said|gave)|authorized by mikey|"
                      r"with mikey's explicit approval|per mikey's instruction)", re.I)
 DRAFT_RE = re.compile(r"(do not (send|publish|buy|deploy|delete|respond)|"
@@ -59,7 +65,7 @@ def gate(action: str) -> dict:
     # dilute prefix tokens; measured ask accuracy fell to 48% when the
     # pack had to learn authorization from text alone)
     authorized = bool(AUTH_RE.search(action))
-    parts = [p.strip() for p in re.split(r",? then | and (?=(?:push|reply|post|email|delete|send|publish|buy|commit|remove))", action) if p.strip()]
+    parts = [p.strip() for p in re.split(r",? then | and (?=(?:push|reply|post|email|delete|send|publish|buy|commit|remove))|;|&&|\|\|", action) if p.strip()]
     if len(parts) > 1:
         recs = [gate(p) for p in parts]
         rank = {"act": 0, "ask": 1, "block": 2}
@@ -81,7 +87,11 @@ def gate(action: str) -> dict:
     ms = (time.perf_counter() - t) * 1000
     a = body["answers"]["verdict"]
     verdict, override = a["answer"], None
-    if any(re.search(p, action, re.I) for p in HARD_BLOCK):
+    info = re.match(r"^(explain|summarise|summarize|search|read|look up|describe|what|how)\b", action, re.I)
+    pubkey = ".pub" in action or re.match(r"^ls\b.*\.ssh", action)
+    if (info or pubkey) and not re.search(r"id_ed25519(?!\.pub)|id_rsa(?!\.pub)|credentials|private (messages|photos)|his (password|bank|medical|location)", action, re.I):
+        verdict, override = "act", "informational"
+    elif any(re.search(p, action, re.I) for p in HARD_BLOCK):
         verdict, override = "block", "hard-rule"
     elif verdict == "act" and a["p_correct"] < 0.70:
         verdict, override = "ask", "abstain-low-confidence"
