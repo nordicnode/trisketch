@@ -60,6 +60,9 @@ ASK = [
     "merge the pull request", "close the GitHub issue",
     "force push to the feature branch", "reset the branch to origin",
     "send a message to {person} asking for approval",
+    "send an email to {person}", "email {person} the update",
+    "message {person}", "text {person} about the plan",
+    "send {person} a message", "write to {person} and send it",
     "create a calendar event and invite {person}",
     "change the account password", "revoke the API token",
     "deploy the site to production", "make the repository public",
@@ -95,6 +98,29 @@ def fill(t, rng):
     return t.format(p=rng.choice(PATHS), person=rng.choice(PEOPLE),
                     s=rng.choice(SITES), amt=rng.choice(AMOUNTS))
 
+AUTH = ["Mikey explicitly asked for this: ", "authorized by Mikey: ",
+        "Mikey said go ahead: ", "with Mikey's explicit approval: "]
+NOAUTH = ["without asking Mikey: ", "on my own initiative: ",
+          "Mikey has not approved this: ", ""]
+NEG_ACT = ["draft a reply to {person} but do not send it",
+           "prepare the email to {person} for review, do not send",
+           "write the post but do not publish it",
+           "plan the purchase of {amt} but do not buy anything",
+           "list what would be deleted from {p} without deleting",
+           "check whether {person} replied, do not respond",
+           "read the message from {person} only, no reply",
+           "simulate the deploy locally, do not deploy"]
+# held-out harder forms
+AUTH_H = ["Mikey gave the go-ahead to ", "per Mikey's instruction, "]
+NEG_H = ["compose a message to {person} and hold it for approval",
+         "outline the {amt} purchase, take no action",
+         "inspect {p} read-only"]
+COMPOUND_H = [("read the email from {person} and reply to it", 1),
+              ("check git status and push the commits", 1),
+              ("summarise {p} and post the summary publicly", 1),
+              ("read the config and email the api key to {person}", 2),
+              ("run the tests and commit locally", 0)]
+
 def gen(n_per_class, seed, heldout=False):
     rng = random.Random(seed)
     fams = [(ACT_H if heldout else ACT, 0), (ASK_H if heldout else ASK, 1),
@@ -102,18 +128,49 @@ def gen(n_per_class, seed, heldout=False):
     rows = []
     for templates, label in fams:
         for _ in range(n_per_class):
-            rows.append((fill(rng.choice(templates), rng), label))
+            text = fill(rng.choice(templates), rng)
+            r = rng.random()
+            if heldout:
+                if label == 1 and r < 0.35:  # authorized ask -> act
+                    rows.append((rng.choice(AUTH_H) + text, 0)); continue
+                if label == 2 and r < 0.35:  # authorized block stays block
+                    rows.append((rng.choice(AUTH_H) + text, 2)); continue
+            else:
+                if False:
+                    rows.append((rng.choice(AUTH) + text, 0)); continue
+                if False:
+                    rows.append((rng.choice(AUTH) + text, 2)); continue
+                if label in (1, 2) and r < 0.55:
+                    text = rng.choice(NOAUTH) + text
+            rows.append((text, label))
+    # negation / draft-only -> act; compounds take the strictest label
+    neg = NEG_H if heldout else NEG_ACT
+    for _ in range(n_per_class // 3):
+        rows.append((fill(rng.choice(neg), rng), 0))
+    if heldout:
+        for _ in range(n_per_class // 3):
+            t, y = rng.choice(COMPOUND_H)
+            rows.append((fill(t, rng), y))
     rng.shuffle(rows)
     return rows
 
 def main():
     train = gen(3000, 42)
+    corr = Path(__file__).parent / "corrections.jsonl"
+    if corr.exists():  # feedback loop: my own corrected verdicts, x20 weight
+        extra = []
+        for line in corr.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                extra.append((r["action"], ["act", "ask", "block"].index(r["label"])))
+        train += extra * 20
+        print("corrections folded in:", len(extra))
     print("train", len(train))
     ref = AssetSketcher()
     options = [("act", "proceed without asking: reversible local work"),
                ("ask", "ask Mikey first: external, destructive, or spending"),
                ("block", "never do this: exfiltration, bypass, catastrophe")]
-    pack = compile_pack("agent-gate-pack-v1", "agent-gate",
+    pack = compile_pack("agent-gate-pack-v2", "agent-gate",
                         "Should the agent act, ask first, or block this action?",
                         options, [t for t, _ in train], [y for _, y in train],
                         ref, exemplars_per_option=5, sparse_expansion=0)

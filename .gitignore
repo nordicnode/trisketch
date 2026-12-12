@@ -18,3 +18,4 @@ eval/sealed/*.jsonl
 data/packs/*.pack.json
 !data/packs/*.pack.json
 tools/agent-gate/audit.jsonl
+tools/agent-gate/corrections.jsonl

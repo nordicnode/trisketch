@@ -1,12 +1,12 @@
 {
-  "heldout_accuracy": 0.9975,
+  "heldout_accuracy": 0.9147339699863575,
   "per_class": {
-    "act": 0.9925,
+    "act": 0.8246844319775596,
     "ask": 1.0,
     "block": 1.0
   },
-  "temperature": 0.1,
-  "ece_raw": 0.2698174931740209,
-  "ece_fitted": 0.009152378416856588,
-  "n_test": 1200
+  "temperature": 0.9,
+  "ece_raw": 0.03458850722320509,
+  "ece_fitted": 0.04415493321464281,
+  "n_test": 1466
 }

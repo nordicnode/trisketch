@@ -31,12 +31,15 @@ def probs(rows):
 def main():
     calib = probs(gen(400, 1001, heldout=True))
     test = probs(gen(400, 2002, heldout=True))
-    acc = sum(max(range(3), key=lambda i: p[i]) == y for p, y in test) / len(test)
-    # per-class accuracy
+    # accuracy through the full gate (structured context + mask + abstain)
+    from gate import gate as gate_fn
+    test_rows = gen(400, 2002, heldout=True)
+    verdicts = [gate_fn(t)["verdict"] for t, _ in test_rows]
+    acc = sum(v == NAMES[y] for v, (_, y) in zip(verdicts, test_rows)) / len(test_rows)
     per = {}
     for c in range(3):
-        rows = [(p, y) for p, y in test if y == c]
-        per[NAMES[c]] = sum(max(range(3), key=lambda i: p[i]) == y for p, y in rows) / len(rows)
+        rows = [(v, y) for v, (_, y) in zip(verdicts, test_rows) if y == c]
+        per[NAMES[c]] = sum(v == NAMES[y] for v, y in rows) / len(rows)
     best = (1e9, 1.0)
     for T in [x / 20 for x in range(2, 81)]:
         nll = 0.0

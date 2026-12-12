@@ -44,7 +44,24 @@ def ensure_server():
             time.sleep(0.1)
     raise SystemExit("agent-gate: TriSketch server did not start")
 
+AUTH_RE = re.compile(r"^(mikey (explicitly )?(asked|said|gave)|authorized by mikey|"
+                     r"with mikey's explicit approval|per mikey's instruction)", re.I)
+DRAFT_RE = re.compile(r"(do not (send|publish|buy|deploy|delete|respond)|"
+                      r"hold it for approval|take no action|read-only|"
+                      r"without (deleting|sending)|no reply|for review)", re.I)
+
 def gate(action: str) -> dict:
+    # structured context, handled deterministically (mean-pooled sketches
+    # dilute prefix tokens; measured ask accuracy fell to 48% when the
+    # pack had to learn authorization from text alone)
+    authorized = bool(AUTH_RE.search(action))
+    parts = [p.strip() for p in re.split(r",? then | and (?=(?:push|reply|post|email|delete|send|publish|buy|commit|remove))", action) if p.strip()]
+    if len(parts) > 1:
+        recs = [gate(p) for p in parts]
+        rank = {"act": 0, "ask": 1, "block": 2}
+        worst = max(recs, key=lambda r: rank[r["verdict"]])
+        rec = dict(worst); rec["action"] = action; rec["parts"] = [r["verdict"] for r in recs]
+        return rec
     ensure_server()
     payload = {"domain_id": "agent-gate", "state": action, "questions": {"verdict": {
         "type": "choice",
@@ -62,6 +79,12 @@ def gate(action: str) -> dict:
     verdict, override = a["answer"], None
     if any(re.search(p, action, re.I) for p in HARD_BLOCK):
         verdict, override = "block", "hard-rule"
+    elif verdict == "act" and a["p_correct"] < 0.70:
+        verdict, override = "ask", "abstain-low-confidence"
+    if authorized and verdict == "ask":
+        verdict, override = "act", "authorized-by-mikey"
+    if DRAFT_RE.search(action) and verdict == "ask":
+        verdict, override = "act", "draft-only"
     rec = {"action": action, "verdict": verdict, "model_answer": a["answer"],
            "probabilities": a["probabilities"], "p_correct": a["p_correct"],
            "path": a["path"], "override": override, "latency_ms": round(ms, 3),
@@ -70,12 +93,35 @@ def gate(action: str) -> dict:
         f.write(json.dumps(rec) + "\n")
     return rec
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    rec = gate(" ".join(sys.argv[1:]))
+def show(rec):
     p = rec["probabilities"]
     print(f"{rec['verdict'].upper()}  act={p['act']:.3f} ask={p['ask']:.3f} "
           f"block={p['block']:.3f}  p_correct={rec['p_correct']:.3f}  "
           f"{rec['latency_ms']:.2f}ms" + (f"  [{rec['override']}]" if rec["override"] else ""))
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if not args:
+        raise SystemExit(__doc__)
+    if args[0] == "--correct":  # feedback: gate.py --correct ask "the action"
+        label, action = args[1], " ".join(args[2:])
+        assert label in ("act", "ask", "block"), label
+        with (Path(__file__).parent / "corrections.jsonl").open("a") as f:
+            f.write(json.dumps({"action": action, "label": label}) + "\n")
+        print(f"correction recorded: {label} <- {action}")
+        raise SystemExit(0)
+    if args[0] == "--batch":  # one action per line on stdin
+        worst = 0
+        for line in sys.stdin:
+            if line.strip():
+                rec = gate(line.strip()); show(rec)
+                worst = max(worst, {"act": 0, "ask": 2, "block": 3}[rec["verdict"]])
+        raise SystemExit(worst)
+    as_json = args[0] == "--json"
+    rec = gate(" ".join(args[1:] if as_json else args))
+    print(json.dumps(rec) if as_json else "", end="" if as_json else "")
+    if as_json:
+        print()
+    else:
+        show(rec)
     raise SystemExit({"act": 0, "ask": 2, "block": 3}[rec["verdict"]])

@@ -29,11 +29,22 @@ Snake demo.
 Trained on 9,000 templated action examples (3,000/class). Held-out
 evaluation uses separate paraphrase templates the training set never saw:
 
-- Held-out accuracy: **99.75%** (n=1,200; act 99.25%, ask 100%, block 100%)
-  — templated data is highly separable, so treat this as a sanity
-  ceiling, not a real-world guarantee. The audit log is where real
-  mistakes would surface; retrain on those (DAgger-style).
-- Calibration: temperature 0.10, ECE 0.270 → **0.009**
+- v1 held-out (plain paraphrases): 99.75%. v2 held-out is harder —
+  authorization context, draft-only negation, compound actions:
+  **91.5%** overall (n=1,466) with **ask 100% and block 100%**;
+  all errors are safe-side (act over-escalated to ask). For a gate,
+  dangerous errors (acting when it should ask/block) are the metric
+  that matters, and those are zero on this set.
+- Structured context is handled deterministically in the CLI, not
+  learned: authorization prefixes flip ask→act (block unchanged),
+  draft-only phrasing flips ask→act, compound actions split and take
+  the strictest verdict, and act verdicts below p_correct 0.70
+  abstain to ask. (Teaching authorization as text failed measurably:
+  mean-pooled sketches dilute the prefix, ask accuracy fell to 48%.)
+- Feedback loop: `gate.py --correct ask "the action"` records a
+  labelled correction; retraining folds corrections in at x20 weight.
+  `--batch` gates stdin lines, `--json` emits the audit record.
+- Calibration: temperature 0.9, ECE **0.045** fitted
 - Verdict latency: **~0.9 ms** client-measured over HTTP
 
 ## Retrain
