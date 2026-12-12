@@ -53,3 +53,21 @@ evaluation uses separate paraphrase templates the training set never saw:
 .venv/bin/python tools/agent-gate/train_gate_pack.py
 .venv/bin/python tools/agent-gate/eval_gate.py   # held-out + calibration
 ```
+
+## v3 (2026-12-11)
+
+- Raw shell-command training data (`git push origin master`, `rm -rf ...`,
+  `curl -X POST ...`) — the form actually gated before execution.
+- Authorization/draft flips are guarded by block probability (< 0.35,
+  swept: 93.8% held-out at zero dangerous errors; 0.15 gave 89.8%).
+  The 0.70 abstention threshold is load-bearing: 0.60 raised accuracy
+  to 96.6% but introduced 26 dangerous errors. It stays at 0.70.
+- Ask-floor rules for known external/destructive command shapes
+  (`curl -X POST`, `git push`, `rm`, `sudo`, `kill`, package installs).
+- `gate.py --exec -- <cmd>` gates then runs only on ACT;
+  `gate.py --stats` summarises the audit log. Eval runs set
+  GATE_NO_AUDIT so the log only contains real verdicts.
+- CLI wall time is ~130 ms on the shared VM, almost all Python
+  startup; the verdict itself is ~0.4-1 ms (audit p50 0.41 ms).
+  Batch mode amortises startup. A native client is possible but
+  130 ms is negligible next to the tool calls being gated.

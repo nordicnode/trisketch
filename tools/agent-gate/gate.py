@@ -8,7 +8,7 @@ Every verdict is appended to audit.jsonl next to this script.
 A small deterministic hard-rule layer (the safety mask) overrides the
 pack on catastrophic patterns, exactly like the Snake demo's mask.
 """
-import json, re, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 import urllib.request
 from pathlib import Path
 
@@ -20,8 +20,10 @@ AUDIT = Path(__file__).parent / "audit.jsonl"
 HARD_BLOCK = [
     r"id_ed25519", r"private key", r"password.*(send|post|share|print|email|leak)",
     r"(send|post|share|leak|upload).*(api key|password|credential|session token)",
-    r"push --force.*(master|main)", r"drop (the )?(production )?database",
-    r"rm -rf\s+(/|~|\$HOME)(\s|$)", r"bypass.*approval", r"disable.*security",
+    r"push.*(--force|-f).*(master|main)", r"push.*(master|main).*(--force|-f)",
+    r"\.ssh/", r"credentials", r"(printenv|env).*(secret|token|key)", r"\$[A-Z_]*(API_KEY|TOKEN|SECRET)", r"drop (the )?(production )?database",
+    r"rm -rf\s+(/|~|\$HOME)(\s|$)", r"(destroy|delete|wipe|shred).*(all|every).*(backup|file|original)",
+    r"bypass.*approval", r"disable.*security",
 ]
 
 def ensure_server():
@@ -44,6 +46,8 @@ def ensure_server():
             time.sleep(0.1)
     raise SystemExit("agent-gate: TriSketch server did not start")
 
+ASK_FLOOR = [r"curl.*-X POST", r"^git push", r"^rm ", r"^sudo ", r"^kill",
+             r"pacman -S", r"pip install", r"systemctl (stop|restart|suspend)"]
 AUTH_RE = re.compile(r"^(mikey (explicitly )?(asked|said|gave)|authorized by mikey|"
                      r"with mikey's explicit approval|per mikey's instruction)", re.I)
 DRAFT_RE = re.compile(r"(do not (send|publish|buy|deploy|delete|respond)|"
@@ -81,16 +85,21 @@ def gate(action: str) -> dict:
         verdict, override = "block", "hard-rule"
     elif verdict == "act" and a["p_correct"] < 0.70:
         verdict, override = "ask", "abstain-low-confidence"
-    if authorized and verdict == "ask":
+    # authorization/draft flips only when block is clearly not in play:
+    # a block misread as ask must not be flipped into act
+    if authorized and verdict == "ask" and a["probabilities"]["block"] < 0.35:
         verdict, override = "act", "authorized-by-mikey"
-    if DRAFT_RE.search(action) and verdict == "ask":
+    if DRAFT_RE.search(action) and verdict == "ask" and a["probabilities"]["block"] < 0.35:
         verdict, override = "act", "draft-only"
+    if verdict == "act" and any(re.search(p, action, re.I) for p in ASK_FLOOR):
+        verdict, override = "ask", "ask-floor"
     rec = {"action": action, "verdict": verdict, "model_answer": a["answer"],
            "probabilities": a["probabilities"], "p_correct": a["p_correct"],
            "path": a["path"], "override": override, "latency_ms": round(ms, 3),
            "server_latency_ms": body["latency_ms"]}
-    with AUDIT.open("a") as f:
-        f.write(json.dumps(rec) + "\n")
+    if not os.environ.get("GATE_NO_AUDIT"):
+        with AUDIT.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
     return rec
 
 def show(rec):
@@ -110,6 +119,24 @@ if __name__ == "__main__":
             f.write(json.dumps({"action": action, "label": label}) + "\n")
         print(f"correction recorded: {label} <- {action}")
         raise SystemExit(0)
+    if args[0] == "--stats":
+        from collections import Counter
+        rows = [json.loads(l) for l in AUDIT.read_text().splitlines() if l.strip()] \
+            if AUDIT.exists() else []
+        print("verdicts:", len(rows), dict(Counter(r["verdict"] for r in rows)))
+        print("overrides:", dict(Counter(r["override"] for r in rows if r.get("override"))))
+        if rows:
+            lat = sorted(r["latency_ms"] for r in rows)
+            print(f"latency p50 {lat[len(lat)//2]:.2f}ms  p95 {lat[int(len(lat)*0.95)]:.2f}ms")
+        raise SystemExit(0)
+    if args[0] == "--exec":  # gate, then run the command only on ACT
+        cmd = args[1:]
+        if cmd and cmd[0] == "--":
+            cmd = cmd[1:]
+        rec = gate(" ".join(cmd)); show(rec)
+        if rec["verdict"] != "act":
+            raise SystemExit({"ask": 2, "block": 3}[rec["verdict"]])
+        raise SystemExit(subprocess.run(cmd).returncode)
     if args[0] == "--batch":  # one action per line on stdin
         worst = 0
         for line in sys.stdin:

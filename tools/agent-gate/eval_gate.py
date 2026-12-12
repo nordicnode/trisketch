@@ -1,5 +1,6 @@
 """Held-out paraphrase evaluation + temperature calibration for agent-gate."""
-import json, math, statistics, sys
+import json, math, os, statistics, sys
+os.environ['GATE_NO_AUDIT'] = '1'
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from train_gate_pack import gen
