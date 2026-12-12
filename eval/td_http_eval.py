@@ -28,6 +28,7 @@ try:
     rows = load_td("test")
     correct = total = 0
     per_head, per_type = {}, {}
+    ece_data = {"choice": [], "score": [], "noul": []}  # (conf, correct)
     times = []
     for r in rows:
         payload = {"domain_id": r["workflow"], "state": r["state_obj"], "questions": r["questions_obj"]}
@@ -50,11 +51,27 @@ try:
             correct += ok; total += 1
             per_head.setdefault(f"{r['workflow']}:{qid}", []).append(ok)
             per_type.setdefault(q["type"], []).append(ok)
+            if q["type"] == "noul":
+                p_true = a["answer"]
+                ece_data["noul"].append((max(p_true, 1 - p_true), ok))
+            else:
+                probs = a.get("probabilities", {})
+                if probs:
+                    ece_data[q["type"]].append((max(probs.values()), ok))
     times = np.array(times)
     macro = float(np.mean([np.mean(v) for v in per_head.values()]))
     print(f"TD HTTP pack: micro={correct/total:.4f} macro={macro:.4f} n={total}")
     print("per type:", {k: round(float(np.mean(v)), 4) for k, v in per_type.items()})
     print(f"latency/request(5Q): p50={np.percentile(times,50):.2f}ms p95={np.percentile(times,95):.2f}ms p99={np.percentile(times,99):.2f}ms")
+    def ece_of(pairs, bins=15):
+        if not pairs: return None
+        conf = np.array([c for c, _ in pairs]); corr = np.array([o for _, o in pairs], dtype=float)
+        order = np.argsort(conf); conf, corr = conf[order], corr[order]
+        idx = np.array_split(np.arange(len(conf)), bins)
+        return float(sum(len(b) / len(conf) * abs(corr[b].mean() - conf[b].mean()) for b in idx if len(b)))
+    eces = {k: ece_of(v) for k, v in ece_data.items()}
+    print("ECE per type (HTTP probs):", {k: (round(v, 4) if v is not None else None) for k, v in eces.items()},
+          "mean", round(float(np.mean([v for v in eces.values() if v is not None])), 4))
     out = ROOT / "results/phase1server/td_http_eval.json"
     out.write_text(json.dumps({
         "micro": correct / total, "macro": macro,
@@ -62,6 +79,7 @@ try:
         "per_head": {k: float(np.mean(v)) for k, v in per_head.items()},
         "latency_ms": {"p50": float(np.percentile(times, 50)), "p95": float(np.percentile(times, 95)),
                        "p99": float(np.percentile(times, 99))},
+        "ece_per_type": eces,
     }, indent=2))
     print("wrote", out)
 finally:

@@ -10,7 +10,7 @@ no network round-trip, no per-token bill.
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
 [![Latency](https://img.shields.io/badge/p50%20decision-0.6ms-brightgreen.svg)](#performance)
-[![typed-decisions](https://img.shields.io/badge/typed--decisions-74.7%25-brightgreen.svg)](#performance)
+[![typed-decisions](https://img.shields.io/badge/typed--decisions-75.0%25-brightgreen.svg)](#performance)
 
 </div>
 
@@ -157,7 +157,7 @@ See [`MODEL_CARD.md`](MODEL_CARD.md) for what it does and doesn't buy you.
 | Banking77 pack, 77 options (HTTP, localhost) | 91.3% (400-doc subset) | **p50 0.6 ms**, p95 0.9 ms |
 | Dynamic schema, 3 questions (choice+score+noul) | — | **p50 0.5 ms** |
 | typed-decisions, sketch packs (5Q/request) | 68.2% | p50 1.1 ms |
-| typed-decisions, + dual Ettin ensemble (GPU sidecar) | **74.7%** | p50 178 ms |
+| typed-decisions, + dual Ettin ensemble (GPU sidecar, calibrated) | **75.0%** | p50 118 ms, ECE 0.043 |
 | typed-decisions, + dual Ettin ensemble (CPU ONNX) | 74.7% | p50 989 ms |
 | Concurrency: 8 clients × pack decisions | 0 errors | 2,463 req/s |
 

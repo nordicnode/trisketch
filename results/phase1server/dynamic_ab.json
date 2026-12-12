@@ -1,0 +1,29 @@
+{
+  "noul_best_train_params": [
+    3,
+    0.25,
+    3.0,
+    0.0
+  ],
+  "noul_best_train_acc": 0.5272222222222223,
+  "noul_tuned_test_acc": 0.51,
+  "noul_current_test_acc": 0.4816666666666667,
+  "score_cue": {
+    "0.0": {
+      "train": 0.26666666666666666,
+      "test": 0.275
+    },
+    "0.5": {
+      "train": 0.2725,
+      "test": 0.27875
+    },
+    "1.0": {
+      "train": 0.2725,
+      "test": 0.27
+    },
+    "2.0": {
+      "train": 0.27,
+      "test": 0.2675
+    }
+  }
+}

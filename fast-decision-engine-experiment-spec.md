@@ -941,6 +941,24 @@ the shipped packs/Ettin tiers do. GPU sidecar serving (Python torch,
 dual Ettin) verified parity with ONNX dual serving: 74.7% TD HTTP at
 p50 178 ms/5Q-request (vs 989 ms CPU ONNX dual).
 
+## Appendix H — Calibration, batching, dynamic tuning (2026-12-11)
+
+Ensemble calibration (per-primitive temperatures fitted split-half on
+typed-decisions, Metatext method): raw ECE 0.144 → 0.064 (Python);
+served HTTP ECE 0.124 → 0.048 (ONNX dual) / 0.043 (GPU sidecar) at
+unchanged 74.7–75.0% accuracy. Temperatures shipped via `ETTIN_CALIB`
+(choice 0.55, score 0.45, noul 1.0) and applied only when Ettin blending
+is active. Request-level Ettin batching in the Rust server (one flat
+run per model across all questions): GPU sidecar p50 178→118 ms per
+5-question request at identical accuracy; CPU ONNX neutral (~990 ms).
+Dynamic heuristics retuned on the TD-train dynamic slice (noul logistic
+A=3/C=0.25/B=3/negation=2 on whole-state sim; score cues halved):
+server dynamic TD accuracy 32.4%→35.8%, noul subset 39.8%→50.0%.
+4-way ensemble with TF-IDF specialist view: no gain over 3-way
+(75.2–75.4% vs 75.75% Python) — not adopted. A batching bug found and
+fixed during verification: noul cache groups must be [true,false]
+ordered (TD criteria JSON lists {false,true}).
+
 ---
 
 *v2 experiment design, 2026-12-11. Latency budgets in §4 are roofline-checked

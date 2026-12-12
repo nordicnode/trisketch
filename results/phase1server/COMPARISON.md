@@ -20,7 +20,7 @@ noted — rows are marked comparable or indicative.
 | **TriSketch packs (ours, CPU)** | **0.682** | per-head temp fitted | 1.1 ms p50 / 5Q request | trained on suite train split |
 | **TriSketch + Ettin-32M FT, TD-only (ours)** | **0.744 micro / 0.762 macro** (blend w/ packs: 0.747 Python, 0.742 HTTP) | fitted per pack head (blend uncalibrated) | CPU ONNX ~120 ms/Q (HTTP 5Q req p50 676 ms); GPU serving blocked (see below) | fine-tuned on suite train split |
 | **TriSketch + Ettin-32M FT, multi-dataset (ours)** | 0.7445 pure / 0.730 HTTP blend (5 epochs total) | same | same | TD+Banking+CLINC+20news train splits |
-| **TriSketch dual-Ettin ensemble (ours)** | **0.753 Python / 0.747 HTTP** | uncalibrated blend | ~200 ms/Q CPU (HTTP 5Q p50 989 ms) | TD + multi Ettins + packs (0.4/0.4/0.2) |
+| **TriSketch dual-Ettin ensemble (ours)** | **0.753 Python / 0.747 HTTP (ONNX) / 0.750 HTTP (GPU sidecar, batched)** | **ECE 0.043 calibrated** (per-type temps, split-half fitted; raw 0.124) | GPU sidecar p50 118 ms/5Q req; CPU ONNX p50 ~990 ms/5Q | TD + multi Ettins + packs (0.4/0.4/0.2) |
 
 Reading: zero-shot we match Laya base (0.355 vs 0.343) and lose to Jev —
 the sketch core cannot reason like a hosted frontier-backed system.

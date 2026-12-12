@@ -178,7 +178,23 @@ fn main() {
             let ettin_mode = std::env::var("ETTIN_MODE").unwrap_or_else(|_| "blend".to_string());
             let ettin_lowconf: f64 = std::env::var("ETTIN_LOWCONF").ok().and_then(|v| v.parse().ok()).unwrap_or(0.7);
             let ettin_pack_blend: f64 = std::env::var("ETTIN_PACK_BLEND").ok().and_then(|v| v.parse().ok()).unwrap_or(0.75);
-            server::serve(tbl, packs, ettin, ettin_domains, ettin_mode, ettin_lowconf, ettin_pack_blend, addr);
+            let ettin_temps: std::collections::HashMap<String, f64> = std::env::var("ETTIN_CALIB")
+                .ok()
+                .and_then(|p| std::fs::read_to_string(&p).ok())
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .map(|v| {
+                    let mut m = std::collections::HashMap::new();
+                    if let Some(o) = v.get("temps").and_then(|x| x.as_object()) {
+                        for (k, val) in o {
+                            if let Some(f) = val.as_f64() {
+                                m.insert(k.clone(), f);
+                            }
+                        }
+                    }
+                    m
+                })
+                .unwrap_or_default();
+            server::serve(tbl, packs, ettin, ettin_domains, ettin_mode, ettin_lowconf, ettin_pack_blend, ettin_temps, addr);
         }
         other => {
             eprintln!("unknown mode {other}; expected bench|sketch-jsonl|score-jsonl|pack-score-jsonl|serve");

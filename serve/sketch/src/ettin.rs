@@ -156,46 +156,35 @@ impl EttinScorer {
         Ok(logits)
     }
 
-    /// Probabilities over one question's options, ensembling all loaded
-    /// models by equal-weight z-log-prob averaging (matches the Python
-    /// ensemble evaluation: ettin_avg of TD + multi checkpoints).
-    fn sidecar_probs(&self, pairs: &[(String, String)]) -> Result<Vec<f64>, Box<dyn std::error::Error>> {
-        let base = self.sidecar.as_ref().unwrap();
-        let hostport = base.trim_start_matches("http://").trim_end_matches('/');
-        let req_body = serde_json::json!({"pairs": pairs}).to_string();
-        let mut stream = std::net::TcpStream::connect(hostport)?;
-        use std::io::{Read, Write};
-        write!(
-            stream,
-            "POST /pairs HTTP/1.0\r\nHost: {hostport}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{req_body}",
-            req_body.len()
-        )?;
-        let mut resp = String::new();
-        stream.read_to_string(&mut resp)?;
-        let body = resp.split("\r\n\r\n").nth(1).ok_or("bad sidecar response")?;
-        let v: serde_json::Value = serde_json::from_str(body)?;
-        let mut all_probs: Vec<Vec<f64>> = Vec::new();
-        for key in ["logits_td", "logits_multi"] {
-            if let Some(arr) = v.get(key).and_then(|a| a.as_array()) {
-                let logits: Vec<f32> = arr.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect();
-                let mx = logits.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
-                let ex: Vec<f64> = logits.iter().map(|l| ((*l - mx) as f64).exp()).collect();
-                let sum: f64 = ex.iter().sum();
-                all_probs.push(ex.iter().map(|e| e / sum).collect());
+    /// Flat pair logits per loaded model, in model order. One call =
+    /// one tokenisation (ONNX) / one HTTP round-trip (sidecar) per model
+    /// for ALL pairs — request-level batching across questions.
+    fn flat_logits(&self, pairs: &[(String, String)]) -> Result<Vec<Vec<f32>>, Box<dyn std::error::Error>> {
+        if let Some(base) = &self.sidecar {
+            let hostport = base.trim_start_matches("http://").trim_end_matches('/');
+            let req_body = serde_json::json!({"pairs": pairs}).to_string();
+            let mut stream = std::net::TcpStream::connect(hostport)?;
+            use std::io::{Read, Write};
+            write!(
+                stream,
+                "POST /pairs HTTP/1.0\r\nHost: {hostport}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{req_body}",
+                req_body.len()
+            )?;
+            let mut resp = String::new();
+            stream.read_to_string(&mut resp)?;
+            let body = resp.split("\r\n\r\n").nth(1).ok_or("bad sidecar response")?;
+            let v: serde_json::Value = serde_json::from_str(body)?;
+            let mut out = Vec::new();
+            for key in ["logits_td", "logits_multi"] {
+                if let Some(arr) = v.get(key).and_then(|a| a.as_array()) {
+                    out.push(arr.iter().map(|x| x.as_f64().unwrap_or(0.0) as f32).collect::<Vec<f32>>());
+                }
             }
-        }
-        if all_probs.is_empty() {
-            return Err("sidecar returned no logits".into());
-        }
-        Ok(ensemble_probs(all_probs))
-    }
-
-    pub fn score_question_probs(&self, pairs: &[(String, String)]) -> Result<Vec<f64>, Box<dyn std::error::Error>> {
-        if pairs.is_empty() {
-            return Ok(vec![]);
-        }
-        if self.sidecar.is_some() {
-            return self.sidecar_probs(pairs);
+            if out.is_empty() {
+                let out2: Vec<f32> = vec![];
+                return Err(format!("sidecar returned no logits: {}", out2.len()).into());
+            }
+            return Ok(out);
         }
         #[cfg(not(feature = "ettin"))]
         {
@@ -203,18 +192,51 @@ impl EttinScorer {
         }
         #[cfg(feature = "ettin")]
         {
-        let mut all_probs: Vec<Vec<f64>> = Vec::new();
-        for si in 0..self.sessions.len() {
-            // tokenize fresh per session run via score_pairs path is wasteful;
-            // instead reuse single-session scoring by temporarily indexing:
-            let logits = self.score_pairs_idx(si, pairs)?;
-            let mx = logits.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
-            let ex: Vec<f64> = logits.iter().map(|l| ((*l - mx) as f64).exp()).collect();
-            let sum: f64 = ex.iter().sum();
-            all_probs.push(ex.iter().map(|e| e / sum).collect());
+            let mut out = Vec::new();
+            for si in 0..self.sessions.len() {
+                out.push(self.score_pairs_idx(si, pairs)?);
+            }
+            Ok(out)
         }
-        Ok(ensemble_probs(all_probs))
+    }
+
+    /// Probabilities per question group, ensembling all loaded models by
+    /// equal-weight z-log-prob averaging. All groups' pairs are batched
+    /// into one flat run per model (request-level batching).
+    pub fn score_groups_probs(&self, groups: &[Vec<(String, String)>]) -> Result<Vec<Vec<f64>>, Box<dyn std::error::Error>> {
+        let mut flat: Vec<(String, String)> = Vec::new();
+        let mut sizes: Vec<usize> = Vec::new();
+        for g in groups {
+            sizes.push(g.len());
+            flat.extend(g.iter().cloned());
         }
+        if flat.is_empty() {
+            return Ok(groups.iter().map(|_| vec![]).collect());
+        }
+        let per_model = self.flat_logits(&flat)?;
+        let mut result: Vec<Vec<f64>> = Vec::with_capacity(groups.len());
+        let mut off = 0usize;
+        for &sz in &sizes {
+            let mut group_probs: Vec<Vec<f64>> = Vec::new();
+            for logits in &per_model {
+                let slice = &logits[off..off + sz];
+                let mx = slice.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+                let ex: Vec<f64> = slice.iter().map(|l| ((*l - mx) as f64).exp()).collect();
+                let sum: f64 = ex.iter().sum();
+                group_probs.push(ex.iter().map(|e| e / sum.max(1e-12)).collect());
+            }
+            result.push(ensemble_probs(group_probs));
+            off += sz;
+        }
+        Ok(result)
+    }
+
+    pub fn score_question_probs(&self, pairs: &[(String, String)]) -> Result<Vec<f64>, Box<dyn std::error::Error>> {
+        if pairs.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut r = self.score_groups_probs(&[pairs.to_vec()])?;
+        Ok(r.remove(0))
     }
 
     #[cfg(feature = "ettin")]

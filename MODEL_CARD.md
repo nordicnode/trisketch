@@ -148,6 +148,21 @@ Full record: `results/phase1server/COMPARISON.md`.
   keep-alive clients measured 2,952 req/s p95 2.51 ms on a shared
   4-vCPU VM (connection churn was the bottleneck, ~800 req/s before).
 
+## Improvement round 3 (2026-12-11)
+
+- Ensemble calibration: per-primitive temperatures (choice 0.55, score
+  0.45, noul 1.0; split-half fitted) served via `ETTIN_CALIB` →
+  typed-decisions HTTP ECE 0.124 → **0.048** (ONNX) / **0.043** (GPU
+  sidecar), accuracy unchanged.
+- Request-level Ettin batching in the Rust server (one flat run per
+  model for all questions): GPU sidecar 5Q-request p50 178 ms → **118 ms**
+  at identical 75.0% accuracy. CPU ONNX batching neutral (~990 ms).
+- Dynamic heuristics retuned on TD-train dynamic slice (noul logistic
+  A=3/C=0.25/B=3/P=2 whole-state sim; score cues halved): server dynamic
+  TD accuracy 32.4% → **35.8%**, noul subset 39.8% → **50.0%**.
+- 4-way ensemble (+TF-IDF specialist view) does not beat 3-way (75.2–75.4%
+  vs 75.75% Python) — not adopted.
+
 ## Next accuracy levers (recorded, not yet taken)
 
 Longer/bigger generalist training (Ettin-68M, more diverse Jev-format

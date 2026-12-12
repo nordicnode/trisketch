@@ -24,6 +24,7 @@ pub struct App {
     ettin_mode: String, // "blend" (always) | "lowconf" (only when base p_correct < ettin_lowconf)
     ettin_lowconf: f64,
     ettin_pack_blend: f64, // weight on Ettin vs pack probs (choice/score path)
+    ettin_temps: HashMap<String, f64>, // per-primitive temperatures for Ettin-blended probs
     cache: std::sync::Mutex<StateCache>,
 }
 
@@ -131,6 +132,17 @@ fn blend_probs(ettin: &[f64], base: &[f64], w_ettin: f64) -> Vec<f64> {
     softmax(&fused.iter().map(|v| *v as f32).collect::<Vec<f32>>())
 }
 
+fn temp_apply(probs: &[f64], t: f64) -> Vec<f64> {
+    if t <= 0.0 || (t - 1.0).abs() < 1e-9 {
+        return probs.to_vec();
+    }
+    let l: Vec<f64> = probs.iter().map(|p| p.max(1e-12).ln() / t).collect();
+    let mx = l.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    let ex: Vec<f64> = l.iter().map(|v| (v - mx).exp()).collect();
+    let sum: f64 = ex.iter().sum();
+    ex.iter().map(|e| e / sum).collect()
+}
+
 fn action_for(p_correct: f64) -> &'static str {
     if p_correct >= 0.85 {
         "act"
@@ -218,12 +230,15 @@ fn proposition(instr: &str, criteria: &[(String, String)]) -> String {
 /// token appears shortly before a proposition keyword in the state
 /// ("not charged", "never received"). Uncalibrated by design —
 /// dynamic mode is labelled as such — but no longer a coin flip.
-fn dynamic_noul_p(table: &Table, state: &Sketch, segments: &[Sketch], state_text: &str, instr: &str, criteria: &[(String, String)]) -> f64 {
+fn dynamic_noul_p(table: &Table, state: &Sketch, _segments: &[Sketch], state_text: &str, instr: &str, criteria: &[(String, String)]) -> f64 {
     let prop = proposition(instr, criteria);
-    let opts = vec![(prop.clone(), String::new())];
-    let scores = dynamic_scores(table, state, segments, "", &opts);
-    let sim = scores.first().copied().unwrap_or(0.0) as f64;
-    let mut logit = 5.0 * (sim - 0.34);
+    // Whole-state fused similarity (tuned on TD-train dynamic slice,
+    // eval/dynamic_ab.py: A=3, C=0.25, B=3.0, P=2.0 — segment-weighted
+    // sim measured worse on TD noul subset).
+    let prop_sketch = crate::sketch::sketch_text(table, &prop);
+    let sim = (0.75 * crate::score::cos_dense(&state.dense, &prop_sketch.dense)
+        + 0.25 * crate::score::dot_sparse(&state.sparse, &prop_sketch.sparse)) as f64;
+    let mut logit = 3.0 * (sim - 0.25);
     // keyword overlap: proposition content words present in state
     let state_words = crate::sketch::words_of(state_text);
     let keywords = content_words(&prop);
@@ -231,7 +246,7 @@ fn dynamic_noul_p(table: &Table, state: &Sketch, segments: &[Sketch], state_text
         let hits = keywords.iter().filter(|k| {
             state_words.iter().any(|w| w == *k || w.starts_with(k.as_str()) || k.starts_with(w.as_str()))
         }).count();
-        logit += 1.5 * (hits as f64 / keywords.len() as f64 - 0.5);
+        logit += 3.0 * (hits as f64 / keywords.len() as f64 - 0.5);
         // negation shortly before a keyword flips the evidence
         const NEG: &[&str] = &["not", "no", "never", "without", "cannot", "cant", "wont", "didnt", "doesnt", "isnt", "wasnt", "havent", "hasnt", "neither", "nor"];
         let negated = state_words.iter().enumerate().any(|(i, w)| {
@@ -241,7 +256,7 @@ fn dynamic_noul_p(table: &Table, state: &Sketch, segments: &[Sketch], state_text
                     .any(|n| keywords.iter().any(|k| n == k || n.starts_with(k.as_str()) || k.starts_with(n.as_str())))
         });
         if negated {
-            logit -= 4.0;
+            logit -= 2.0;
         }
     }
     (1.0 / (1.0 + (-logit).exp())).clamp(0.01, 0.99)
@@ -277,8 +292,8 @@ fn score_cue_adjust(state_text: &str, criteria: &[(String, String)], scores: &mu
     let low = words.iter().filter(|w| LOW_CUES.contains(&w.as_str())).count().min(3) as f32;
     for (i, l) in levels.iter().enumerate() {
         match l {
-            Some(2) => scores[i] += 0.07 * high - 0.05 * low,
-            Some(0) => scores[i] += 0.07 * low - 0.05 * high,
+            Some(2) => scores[i] += 0.035 * high - 0.025 * low,
+            Some(0) => scores[i] += 0.035 * low - 0.025 * high,
             _ => {}
         }
     }
@@ -320,6 +335,47 @@ fn decide(app: &App, req: &Value) -> Value {
             None => false,
         }
     };
+    // Request-level Ettin batching (blend mode): score every question's
+    // options in ONE flat run per model instead of per-question calls.
+    let ettin_cache: HashMap<String, Vec<f64>> = if app.ettin_mode != "lowconf" && ettin_applies(app, domain_id) {
+        let scorer = app.ettin.as_ref().unwrap();
+        let mut group_qids: Vec<String> = Vec::new();
+        let mut groups: Vec<Vec<(String, String)>> = Vec::new();
+        if let Some(questions) = req["questions"].as_object() {
+            for (qid, q) in questions {
+                let instr = q["instructions"].as_str().unwrap_or("");
+                let crit: Vec<(String, String)> = if q["type"].as_str() == Some("noul") {
+                    // MUST be [true, false] order: ettin_noul_p reads p[0] as P(true),
+                    // but TD criteria JSON lists {false, true}.
+                    let true_desc = q["criteria"]["true"].as_str().unwrap_or(instr).to_string();
+                    let false_desc = q["criteria"]["false"].as_str().map(|s| s.to_string())
+                        .unwrap_or_else(|| format!("not {instr}"));
+                    vec![("true".into(), true_desc), ("false".into(), false_desc)]
+                } else if let Some(m) = q["criteria"].as_object() {
+                    m.iter().map(|(k, v)| (k.clone(), v.as_str().map(|s| s.to_string()).unwrap_or_else(|| v.to_string()))).collect()
+                } else if let Some(a) = q["criteria"].as_array() {
+                    a.iter().enumerate().map(|(i, v)| (i.to_string(), v.as_str().map(|s| s.to_string()).unwrap_or_else(|| v.to_string()))).collect()
+                } else {
+                    vec![]
+                };
+                let st = format!("{instr}\n{state_text}");
+                let pairs: Vec<(String, String)> = crit.iter().map(|(n, d)| (st.clone(), format!("{n}: {d}"))).collect();
+                if !pairs.is_empty() {
+                    group_qids.push(qid.clone());
+                    groups.push(pairs);
+                }
+            }
+        }
+        match scorer.score_groups_probs(&groups) {
+            Ok(res) => group_qids.into_iter().zip(res).collect(),
+            Err(e) => {
+                eprintln!("ettin batched inference failed, falling back: {e}");
+                HashMap::new()
+            }
+        }
+    } else {
+        HashMap::new()
+    };
     let mut answers = Map::new();
     if let Some(questions) = req["questions"].as_object() {
         for (qid, q) in questions {
@@ -349,12 +405,16 @@ fn decide(app: &App, req: &Value) -> Value {
                     (sc, mq.temperature.max(1e-6), mq.conformal_qhat_10, true_idx)
                 }));
             let ettin_noul_p: Option<f64> = if qtype == "noul" {
-                let true_desc = criteria.iter().find(|(n, _)| n == "true").map(|(_, d)| d.clone())
-                    .unwrap_or_else(|| instr.to_string());
-                let false_desc = criteria.iter().find(|(n, _)| n == "false").map(|(_, d)| d.clone())
-                    .unwrap_or_else(|| format!("not {instr}"));
-                let opts = vec![("true".to_string(), true_desc), ("false".to_string(), false_desc)];
-                ettin_probs(app, domain_id, &state_text, instr, &opts).map(|p| p[0])
+                if app.ettin_mode == "lowconf" {
+                    let true_desc = criteria.iter().find(|(n, _)| n == "true").map(|(_, d)| d.clone())
+                        .unwrap_or_else(|| instr.to_string());
+                    let false_desc = criteria.iter().find(|(n, _)| n == "false").map(|(_, d)| d.clone())
+                        .unwrap_or_else(|| format!("not {instr}"));
+                    let opts = vec![("true".to_string(), true_desc), ("false".to_string(), false_desc)];
+                    ettin_probs(app, domain_id, &state_text, instr, &opts).map(|p| p[0])
+                } else {
+                    ettin_cache.get(qid).and_then(|p| p.first().copied())
+                }
             } else {
                 None
             };
@@ -364,9 +424,20 @@ fn decide(app: &App, req: &Value) -> Value {
                     let scaled: Vec<f32> = mscores.iter().map(|s| s / temp).collect();
                     let probs = softmax(&scaled);
                     let p_true_base = probs.get(*true_idx).copied().unwrap_or(0.5);
-                    let p_true = match ettin_noul_p {
+                    let p_true_raw = match ettin_noul_p {
                         Some(ep) => app.ettin_pack_blend * ep + (1.0 - app.ettin_pack_blend) * p_true_base,
                         None => p_true_base,
+                    };
+                    let p_true = if ettin_noul_p.is_some() {
+                        match app.ettin_temps.get("noul") {
+                            Some(t) => {
+                                let l = (p_true_raw.clamp(1e-9, 1.0 - 1e-9).ln() - (1.0 - p_true_raw.clamp(1e-9, 1.0 - 1e-9)).ln()) / t;
+                                1.0 / (1.0 + (-l).exp())
+                            }
+                            None => p_true_raw,
+                        }
+                    } else {
+                        p_true_raw
                     };
                     let p_correct = p_true.max(1.0 - p_true);
                     entry.insert("answer".into(), json!(p_true));
@@ -383,7 +454,19 @@ fn decide(app: &App, req: &Value) -> Value {
                     }
                 } else {
                     let p_true_base = dynamic_noul_p(&app.table, state, seg_sketches, &state_text, instr, &criteria);
-                    let p_true = ettin_noul_p.unwrap_or(p_true_base);
+                    let p_true_raw = ettin_noul_p.unwrap_or(p_true_base);
+                    let p_true = if ettin_noul_p.is_some() {
+                        match app.ettin_temps.get("noul") {
+                            Some(t) => {
+                                let c = p_true_raw.clamp(1e-9, 1.0 - 1e-9);
+                                let l = (c.ln() - (1.0 - c).ln()) / t;
+                                1.0 / (1.0 + (-l).exp())
+                            }
+                            None => p_true_raw,
+                        }
+                    } else {
+                        p_true_raw
+                    };
                     let p_correct = p_true.max(1.0 - p_true);
                     entry.insert("answer".into(), json!(p_true));
                     entry.insert("probabilities".into(), json!(p_true));
@@ -431,13 +514,23 @@ fn decide(app: &App, req: &Value) -> Value {
                 let base_conf = probs.iter().cloned().fold(0.0f64, f64::max);
                 let ettin_gate = app.ettin_mode != "lowconf" || base_conf < app.ettin_lowconf;
                 if ettin_gate {
-                    if let Some(ep) = ettin_probs(app, domain_id, &state_text, instr, &criteria) {
+                    let ep_opt = if app.ettin_mode == "lowconf" {
+                        ettin_probs(app, domain_id, &state_text, instr, &criteria)
+                    } else {
+                        ettin_cache.get(qid).cloned()
+                    };
+                    if let Some(ep) = ep_opt {
                     probs = if path == "pack" {
                         blend_probs(&ep, &probs, app.ettin_pack_blend)
                     } else {
                         ep
                     };
                     ettin_used = true;
+                    }
+                }
+                if ettin_used {
+                    if let Some(t) = app.ettin_temps.get(qtype) {
+                        probs = temp_apply(&probs, *t);
                     }
                 }
                 let best = probs.iter().enumerate().max_by(|a, b| a.1.partial_cmp(b.1).unwrap()).map(|(i, _)| i).unwrap_or(0);
@@ -560,7 +653,7 @@ fn handle_conn(app: Arc<App>, mut stream: TcpStream) {
     }
 }
 
-pub fn serve(table: Table, packs: Vec<Pack>, ettin: Option<std::sync::Arc<crate::ettin::EttinScorer>>, ettin_domains: Vec<String>, ettin_mode: String, ettin_lowconf: f64, ettin_pack_blend: f64, addr: &str) {
+pub fn serve(table: Table, packs: Vec<Pack>, ettin: Option<std::sync::Arc<crate::ettin::EttinScorer>>, ettin_domains: Vec<String>, ettin_mode: String, ettin_lowconf: f64, ettin_pack_blend: f64, ettin_temps: HashMap<String, f64>, addr: &str) {
     let (mut single, mut multi) = (None, HashMap::new());
     for p in packs {
         if p.is_multi {
@@ -578,6 +671,7 @@ pub fn serve(table: Table, packs: Vec<Pack>, ettin: Option<std::sync::Arc<crate:
         ettin_mode,
         ettin_lowconf,
         ettin_pack_blend,
+        ettin_temps,
         cache: std::sync::Mutex::new(StateCache {
             map: HashMap::new(),
             order: std::collections::VecDeque::new(),
