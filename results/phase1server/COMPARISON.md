@@ -69,6 +69,24 @@ distillation of a new static table was worse than Potion on every regime
   `eval/table_eval2.py` tokenlearn entry) but **not run** — stopped
   with the 68M run per user direction.
 
+## Round 3 addendum (2026-12-11)
+
+- **Dynamic weight sweep** (TD-train selected, test-verified): dense .30 /
+  sparse .40 / struct .30 → dynamic TD 35.8% (was 32.4% with HAL constants;
+  noul subset 50.0%). Ported to Rust.
+- **Per-workflow ensemble temperatures**: split-half ECE improves most
+  subgroups (e.g. invoice score .266→.100); served via `ETTIN_CALIB`
+  v2 file with workflow-keyed lookup falling back to per-type.
+- **Subset-query pack temperatures**: fitted ≈ full-schema T (0.34–0.39 vs
+  0.343); subset ECE already 0.001–0.014 — wired into pack + server, neutral.
+- **GBM pack heads**: val picks GBM for 3 heads but test identical
+  (67.95% vs 68.0%) — rejected, no Rust tree exporter built.
+- **Tokenlearn table training** (FT-BGE teacher, 3 epochs): worse than
+  Potion on all 4 metrics (CLINC 30.9% vs 58.2%) — rejected; matching
+  Potion needs C4-scale pretraining.
+- **Ordinal-loss Ettin run**: stopped by user direction before first
+  checkpoint; no result. Script prepared (`train/ettin_ordinal.py`).
+
 ## Honest gaps remaining
 
 1. Zero-shot generalist quality (Jev 0.726) — structural: bag-of-ngrams

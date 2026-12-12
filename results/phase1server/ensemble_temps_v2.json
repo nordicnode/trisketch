@@ -1,0 +1,31 @@
+{
+  "temps": {
+    "choice": 0.552893763833894,
+    "score": 0.4468214140272234,
+    "noul": 0.9991455328002897
+  },
+  "workflow_temps": {
+    "agent_trace_observability": {
+      "choice": 0.5624363622558686,
+      "score": 0.48476745545103794,
+      "noul": 0.7780692392888549
+    },
+    "customer_service": {
+      "choice": 0.4782173782418226,
+      "score": 0.4192925237485622,
+      "noul": 1.501617853404149
+    },
+    "invoice_processing": {
+      "choice": 0.6111900197233553,
+      "score": 0.3611963160480194,
+      "noul": 0.6407852276900623
+    },
+    "security_incidents": {
+      "choice": 0.6058429801406731,
+      "score": 0.4868637811954168,
+      "noul": 1.343143085629338
+    }
+  },
+  "blend": "3way_.4/.4/.2",
+  "note": "split-half fitted on typed-decisions test (Metatext method); production deployments should fit on domain validation data"
+}

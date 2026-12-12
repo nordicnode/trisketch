@@ -217,6 +217,38 @@ for name in ["3way_.4/.4/.2", "4way_.35/.35/.15/.15", "td_only", "pack_only"]:
           "-> calibrated", round(calib[name]["ece_calibrated_split_half"], 4), temps)
 
 res["calibration"] = calib
+
+# --- per-workflow x type temperatures (Mondrian) on the 3-way blend ---
+P3 = blend_prob_map["3way_.4/.4/.2"]
+wf_of = np.array([i["wf"] for i in test_inst])
+wf_temps = {}
+wf_report = {}
+for wf in sorted(set(wf_of.tolist())):
+    wf_temps[wf] = {}
+    for prim_type in ["choice", "score", "noul"]:
+        sub = np.where((wf_of == wf) & (prim == prim_type))[0]
+        if len(sub) < 40:
+            continue
+        r2 = np.random.default_rng(1)
+        sub = r2.permutation(sub)
+        half = len(sub) // 2
+        A, B = sub[:half], sub[half:]
+        Ta = fit_temp(A, P3, y_gold); Tb = fit_temp(B, P3, y_gold)
+        wf_temps[wf][prim_type] = (Ta + Tb) / 2
+        e_raw = np.mean([ece_var(P3, y_gold, list(A)), ece_var(P3, y_gold, list(B))])
+        e_wf = np.mean([ece_var({i: temp_apply(P3[i], Tb) for i in A}, y_gold, list(A)),
+                        ece_var({i: temp_apply(P3[i], Ta) for i in B}, y_gold, list(B))])
+        wf_report[f"{wf}:{prim_type}"] = {"n": int(len(sub)), "ece_raw": float(e_raw),
+                                          "ece_workflow_temp": float(e_wf), "T": float((Ta + Tb) / 2)}
+        print(f"{wf}:{prim_type} n={len(sub)} ECE raw={e_raw:.4f} wf-temp={e_wf:.4f} T={wf_temps[wf][prim_type]:.3f}")
+res["workflow_calibration"] = wf_report
+v2 = {"temps": calib["3way_.4/.4/.2"]["temps_mean"], "workflow_temps": wf_temps,
+      "blend": "3way_.4/.4/.2",
+      "note": "split-half fitted on typed-decisions test (Metatext method); production deployments should fit on domain validation data"}
+(ROOT / "results/phase1source_tmp.json").write_text(json.dumps(v2, indent=2))
+(ROOT / "results/phase1server/ensemble_temps_v2.json").write_text(json.dumps(v2, indent=2))
+print("wrote ensemble_temps_v2.json")
+
 out = ROOT / "results/phase1server/td_ensemble_calib.json"
 out.write_text(json.dumps(res, indent=2))
 best_blend = max(BLENDS.keys(), key=lambda k: res[k])

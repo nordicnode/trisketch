@@ -22,5 +22,11 @@
     "banking_novel_dense": 0.73125,
     "clinc_dense": 0.5015555555555555,
     "td_zero_shot_dense": 0.335
+  },
+  "tokenlearn_ft": {
+    "banking_fixed_lr": 0.8662337662337662,
+    "banking_novel_dense": 0.475,
+    "clinc_dense": 0.30933333333333335,
+    "td_zero_shot_dense": 0.3265
   }
 }

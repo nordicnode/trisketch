@@ -163,6 +163,14 @@ Full record: `results/phase1server/COMPARISON.md`.
 - 4-way ensemble (+TF-IDF specialist view) does not beat 3-way (75.2–75.4%
   vs 75.75% Python) — not adopted.
 
+- Round 3 addendum: dynamic weights retuned (TD dynamic 35.8%, noul
+  subset 50.0%); per-workflow ensemble temperatures served via
+  `ETTIN_CALIB` v2; subset-query pack temperatures fitted and wired
+  (neutral — subset ECE already ≤0.014). GBM pack heads and Tokenlearn
+  table training evaluated and **rejected** (no test gain / worse than
+  Potion). Ordinal-loss Ettin run stopped by user before first
+  checkpoint — no result.
+
 ## Next accuracy levers (recorded, not yet taken)
 
 Longer/bigger generalist training (Ettin-68M, more diverse Jev-format

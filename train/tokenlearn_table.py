@@ -60,8 +60,21 @@ with torch.no_grad():
 T_all = torch.cat(T_all)
 print("teacher done", T_all.shape)
 
-E0 = np.load("/tmp/opencode/bgeft_lib_table.npy").astype(np.float32)
-emb = torch.nn.Parameter(torch.tensor(E0))
+# Init in TEACHER space (768-d): vocab pass of FT teacher over lib tokens.
+print("token pass for 768d init...")
+tok_vecs = []
+with torch.no_grad():
+    for s in range(0, len(lib_tokens), 512):
+        batch = lib_tokens[s:s+512]
+        enc = tok(batch, truncation=True, max_length=8, padding=True, return_tensors="pt")
+        enc = {k: v.to(DEV) for k, v in enc.items()}
+        h = teacher(**enc).last_hidden_state
+        m = enc["attention_mask"].unsqueeze(-1).float()
+        p = (h * m).sum(1) / m.sum(1).clamp(min=1)
+        tok_vecs.append(p.cpu().numpy())
+E0 = np.concatenate(tok_vecs).astype(np.float32)
+print("init table", E0.shape)
+emb = torch.nn.Parameter(torch.tensor(E0).to(DEV))
 opt = torch.optim.AdamW([emb], lr=5e-4, weight_decay=0.0)
 
 def student_encode(id_lists):
@@ -86,7 +99,13 @@ for ep in range(3):
         tot += float(loss); nb += 1
     print(f"epoch {ep} cosloss={tot/max(nb,1):.4f} time={time.time()-t0:.0f}s", flush=True)
 
+# PCA 768 -> 256 after training (same order as distillation)
+V = emb.detach().cpu().numpy().astype(np.float64)
+mu = V.mean(axis=0, keepdims=True)
+U, S, Vt = np.linalg.svd(V - mu, full_matrices=False)
+proj = (V - mu) @ Vt[:256].T
 out = ROOT / "models/tokenlearn_table.npy"
-np.save(out, emb.detach().cpu().numpy().astype(np.float32))
+np.save(out, proj.astype(np.float32))
+print("pca projected", proj.shape)
 Path(ROOT / "models/tokenlearn_tokens.txt").write_text("\n".join(lib_tokens) + "\n")
 print("saved", out)

@@ -44,6 +44,7 @@ pub struct Pack {
     pub exemplars_option: Vec<usize>,
     pub temperature: f32,
     pub conformal_qhat_10: Option<f32>,
+    pub subset_temperatures: std::collections::HashMap<usize, f32>,
     pub is_multi: bool,
     pub multi: Option<std::collections::HashMap<String, MultiQ>>,
 }
@@ -167,6 +168,15 @@ impl Pack {
             ),
             None => (1.0, None),
         };
+        let subset_temperatures: std::collections::HashMap<usize, f32> = v
+            .get("subset_temperatures")
+            .and_then(|s| s.as_object())
+            .map(|o| {
+                o.iter()
+                    .filter_map(|(k, val)| k.parse::<usize>().ok().zip(val.as_f64().map(|f| f as f32)))
+                    .collect()
+            })
+            .unwrap_or_default();
         let name_index = names.iter().enumerate().map(|(i, n)| (n.clone(), i)).collect();
         Ok(Pack {
             pack_id: v["pack_id"].as_str().unwrap_or("").into(),
@@ -177,6 +187,7 @@ impl Pack {
             head_sparse_full,
             exemplars_dense: ex_dense, exemplars_option: ex_opt,
             temperature, conformal_qhat_10,
+            subset_temperatures,
             is_multi: false,
             multi: None,
         })
@@ -222,6 +233,7 @@ impl Pack {
             head_sparse: vec![], head_sparse_intercept: vec![], head_sparse_full: None,
             exemplars_dense: vec![], exemplars_option: vec![],
             temperature: 1.0, conformal_qhat_10: None,
+            subset_temperatures: std::collections::HashMap::new(),
             is_multi: true,
             multi: Some(multi),
         })

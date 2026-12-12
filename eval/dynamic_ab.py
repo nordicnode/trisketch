@@ -182,7 +182,32 @@ print(f"tuned params test noul={eval_noul(te, best[1], ref):.4f}")
 for w in (0.0, 0.5, 1.0, 2.0):
     print(f"score cue w={w}: train={eval_score(tr, w):.4f} test={eval_score(te, w):.4f}")
 
+# --- fused weight sweep (dense/sparse/struct) on train, verify test ---
+def sweep_acc(data, wd, ws, wt):
+    c = t = 0
+    for it in data:
+        sc = wd * it["dense"] + ws * it["sparse"] + wt * it["struct"]
+        c += int(it["names"][int(np.argmax(sc))] == it["gold"]); t += 1
+    return c / max(t, 1)
+
+sweep_results = []
+for wt in (0.0, 0.1, 0.2, 0.3):
+    for ws in (0.0, 0.15, 0.25, 0.4):
+        wd = 1.0 - wt - ws
+        if wd < 0.2: continue
+        sweep_results.append((sweep_acc(tr, wd, ws, wt), wd, ws, wt))
+sweep_results.sort(reverse=True)
+print("top dynamic weights (train):")
+for a, wd, ws, wt in sweep_results[:5]:
+    print(f"  dense={wd:.2f} sparse={ws:.2f} struct={wt:.2f}: train={a:.4f} test={sweep_acc(te, wd, ws, wt):.4f}")
+cur_train = sweep_acc(tr, 0.6, 0.2, 0.2); cur_test = sweep_acc(te, 0.6, 0.2, 0.2)
+print(f"current server weights (.6/.2/.2 when segmented): train={cur_train:.4f} test={cur_test:.4f}")
+bt = sweep_results[0]
+print(f"best-on-train weights verify test: {sweep_acc(te, bt[1], bt[2], bt[3]):.4f}")
+
 res = {"noul_best_train_params": best[1], "noul_best_train_acc": best[0],
+       "dynamic_weight_sweep_top5": [{"train": a, "dense": wd, "sparse": ws, "struct": wt, "test": sweep_acc(te, wd, ws, wt)} for a, wd, ws, wt in sweep_results[:5]],
+       "dynamic_current_weights": {"train": cur_train, "test": cur_test},
        "noul_tuned_test_acc": eval_noul(te, best[1], ref),
        "noul_current_test_acc": eval_noul(te, (5.0, 0.34, 1.5, 4.0), ref),
        "score_cue": {str(w): {"train": eval_score(tr, w), "test": eval_score(te, w)} for w in (0.0, 0.5, 1.0, 2.0)}}

@@ -1,0 +1,208 @@
+{
+  "micro": {
+    "current_modes": 0.68,
+    "with_gbm": 0.6795
+  },
+  "per_head": {
+    "agent_trace_observability:action": {
+      "val": {
+        "denseStruct": 0.817,
+        "sparse": 0.683,
+        "fused": 0.767,
+        "gbm": 0.867
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "gbm"
+    },
+    "agent_trace_observability:needs_review": {
+      "val": {
+        "denseStruct": 0.867,
+        "sparse": 0.8,
+        "fused": 0.833,
+        "gbm": 0.8
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "agent_trace_observability:outcome": {
+      "val": {
+        "denseStruct": 0.817,
+        "sparse": 0.65,
+        "fused": 0.767,
+        "gbm": 0.783
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "agent_trace_observability:risk": {
+      "val": {
+        "denseStruct": 0.833,
+        "sparse": 0.567,
+        "fused": 0.683,
+        "gbm": 0.833
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "agent_trace_observability:urgency": {
+      "val": {
+        "denseStruct": 0.7,
+        "sparse": 0.617,
+        "fused": 0.65,
+        "gbm": 0.683
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "customer_service:action": {
+      "val": {
+        "denseStruct": 0.617,
+        "sparse": 0.617,
+        "fused": 0.633,
+        "gbm": 0.633
+      },
+      "chosen_cur": "fused",
+      "chosen_all": "fused"
+    },
+    "customer_service:category": {
+      "val": {
+        "denseStruct": 0.817,
+        "sparse": 0.917,
+        "fused": 0.9,
+        "gbm": 0.783
+      },
+      "chosen_cur": "sparse",
+      "chosen_all": "sparse"
+    },
+    "customer_service:churn_risk": {
+      "val": {
+        "denseStruct": 0.583,
+        "sparse": 0.617,
+        "fused": 0.65,
+        "gbm": 0.683
+      },
+      "chosen_cur": "fused",
+      "chosen_all": "gbm"
+    },
+    "customer_service:needs_human": {
+      "val": {
+        "denseStruct": 0.8,
+        "sparse": 0.767,
+        "fused": 0.783,
+        "gbm": 0.767
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "customer_service:urgency": {
+      "val": {
+        "denseStruct": 0.467,
+        "sparse": 0.467,
+        "fused": 0.433,
+        "gbm": 0.4
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "invoice_processing:discrepancy_severity": {
+      "val": {
+        "denseStruct": 0.5,
+        "sparse": 0.533,
+        "fused": 0.517,
+        "gbm": 0.45
+      },
+      "chosen_cur": "sparse",
+      "chosen_all": "sparse"
+    },
+    "invoice_processing:disposition": {
+      "val": {
+        "denseStruct": 0.5,
+        "sparse": 0.567,
+        "fused": 0.55,
+        "gbm": 0.433
+      },
+      "chosen_cur": "sparse",
+      "chosen_all": "sparse"
+    },
+    "invoice_processing:duplicate": {
+      "val": {
+        "denseStruct": 0.917,
+        "sparse": 0.917,
+        "fused": 0.917,
+        "gbm": 0.883
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "invoice_processing:matches_order": {
+      "val": {
+        "denseStruct": 0.7,
+        "sparse": 0.75,
+        "fused": 0.75,
+        "gbm": 0.65
+      },
+      "chosen_cur": "sparse",
+      "chosen_all": "sparse"
+    },
+    "invoice_processing:urgency": {
+      "val": {
+        "denseStruct": 0.55,
+        "sparse": 0.65,
+        "fused": 0.65,
+        "gbm": 0.733
+      },
+      "chosen_cur": "sparse",
+      "chosen_all": "gbm"
+    },
+    "security_incidents:credential_compromise": {
+      "val": {
+        "denseStruct": 0.683,
+        "sparse": 0.717,
+        "fused": 0.733,
+        "gbm": 0.683
+      },
+      "chosen_cur": "fused",
+      "chosen_all": "fused"
+    },
+    "security_incidents:disposition": {
+      "val": {
+        "denseStruct": 0.65,
+        "sparse": 0.65,
+        "fused": 0.65,
+        "gbm": 0.65
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    },
+    "security_incidents:severity": {
+      "val": {
+        "denseStruct": 0.45,
+        "sparse": 0.5,
+        "fused": 0.517,
+        "gbm": 0.367
+      },
+      "chosen_cur": "fused",
+      "chosen_all": "fused"
+    },
+    "security_incidents:true_positive": {
+      "val": {
+        "denseStruct": 0.817,
+        "sparse": 0.833,
+        "fused": 0.817,
+        "gbm": 0.733
+      },
+      "chosen_cur": "sparse",
+      "chosen_all": "sparse"
+    },
+    "security_incidents:urgency": {
+      "val": {
+        "denseStruct": 0.517,
+        "sparse": 0.5,
+        "fused": 0.517,
+        "gbm": 0.5
+      },
+      "chosen_cur": "denseStruct",
+      "chosen_all": "denseStruct"
+    }
+  }
+}

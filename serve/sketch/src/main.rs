@@ -191,6 +191,17 @@ fn main() {
                             }
                         }
                     }
+                    if let Some(wf) = v.get("workflow_temps").and_then(|x| x.as_object()) {
+                        for (domain, inner) in wf {
+                            if let Some(o) = inner.as_object() {
+                                for (k, val) in o {
+                                    if let Some(f) = val.as_f64() {
+                                        m.insert(format!("{domain}:{k}"), f);
+                                    }
+                                }
+                            }
+                        }
+                    }
                     m
                 })
                 .unwrap_or_default();

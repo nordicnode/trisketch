@@ -6,6 +6,47 @@
     0.0
   ],
   "noul_best_train_acc": 0.5272222222222223,
+  "dynamic_weight_sweep_top5": [
+    {
+      "train": 0.31966666666666665,
+      "dense": 0.29999999999999993,
+      "sparse": 0.4,
+      "struct": 0.3,
+      "test": 0.34
+    },
+    {
+      "train": 0.313,
+      "dense": 0.4,
+      "sparse": 0.4,
+      "struct": 0.2,
+      "test": 0.333
+    },
+    {
+      "train": 0.30766666666666664,
+      "dense": 0.5,
+      "sparse": 0.4,
+      "struct": 0.1,
+      "test": 0.332
+    },
+    {
+      "train": 0.30416666666666664,
+      "dense": 0.6,
+      "sparse": 0.4,
+      "struct": 0.0,
+      "test": 0.33
+    },
+    {
+      "train": 0.29783333333333334,
+      "dense": 0.44999999999999996,
+      "sparse": 0.25,
+      "struct": 0.3,
+      "test": 0.3195
+    }
+  ],
+  "dynamic_current_weights": {
+    "train": 0.2946666666666667,
+    "test": 0.317
+  },
   "noul_tuned_test_acc": 0.51,
   "noul_current_test_acc": 0.4816666666666667,
   "score_cue": {

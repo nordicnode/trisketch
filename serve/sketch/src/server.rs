@@ -132,6 +132,13 @@ fn blend_probs(ettin: &[f64], base: &[f64], w_ettin: f64) -> Vec<f64> {
     softmax(&fused.iter().map(|v| *v as f32).collect::<Vec<f32>>())
 }
 
+fn temp_for(app: &App, domain_id: &str, qtype: &str) -> Option<f64> {
+    app.ettin_temps
+        .get(&format!("{domain_id}:{qtype}"))
+        .or_else(|| app.ettin_temps.get(qtype))
+        .copied()
+}
+
 fn temp_apply(probs: &[f64], t: f64) -> Vec<f64> {
     if t <= 0.0 || (t - 1.0).abs() < 1e-9 {
         return probs.to_vec();
@@ -165,10 +172,12 @@ fn dynamic_scores(table: &Table, state: &Sketch, segments: &[Sketch], instr: &st
             let struct_score = segments.iter()
                 .map(|seg| crate::score::cos_dense(&seg.dense, &o.dense))
                 .fold(f32::NEG_INFINITY, f32::max);
-            0.60 * d + 0.20 * s + 0.20 * struct_score
+            // weights tuned on TD-train dynamic slice (eval/dynamic_ab.py sweep):
+            // dense .30 / sparse .40 / struct .30 (train-selected, test-verified)
+            0.30 * d + 0.40 * s + 0.30 * struct_score
         }).collect()
     } else {
-        dense.iter().zip(&sparse).map(|(a, b)| 0.75 * a + 0.25 * b).collect()
+        dense.iter().zip(&sparse).map(|(a, b)| 0.60 * a + 0.40 * b).collect()
     }
 }
 
@@ -429,7 +438,7 @@ fn decide(app: &App, req: &Value) -> Value {
                         None => p_true_base,
                     };
                     let p_true = if ettin_noul_p.is_some() {
-                        match app.ettin_temps.get("noul") {
+                        match temp_for(app, domain_id, "noul") {
                             Some(t) => {
                                 let l = (p_true_raw.clamp(1e-9, 1.0 - 1e-9).ln() - (1.0 - p_true_raw.clamp(1e-9, 1.0 - 1e-9)).ln()) / t;
                                 1.0 / (1.0 + (-l).exp())
@@ -456,7 +465,7 @@ fn decide(app: &App, req: &Value) -> Value {
                     let p_true_base = dynamic_noul_p(&app.table, state, seg_sketches, &state_text, instr, &criteria);
                     let p_true_raw = ettin_noul_p.unwrap_or(p_true_base);
                     let p_true = if ettin_noul_p.is_some() {
-                        match app.ettin_temps.get("noul") {
+                        match temp_for(app, domain_id, "noul") {
                             Some(t) => {
                                 let c = p_true_raw.clamp(1e-9, 1.0 - 1e-9);
                                 let l = (c.ln() - (1.0 - c).ln()) / t;
@@ -493,7 +502,12 @@ fn decide(app: &App, req: &Value) -> Value {
                 } else if qtype == "choice" && pack_matches(&names) {
                     let p = app.pack.as_ref().unwrap();
                     let pack_scores = p.score(state, "head_fused");
-                    let t = p.temperature.max(1e-6);
+                    let t = if names.len() != p.len() {
+                        p.subset_temperatures.get(&names.len()).copied().unwrap_or(p.temperature)
+                    } else {
+                        p.temperature
+                    }
+                    .max(1e-6);
                     let aligned: Vec<f32> = names.iter().map(|n| pack_scores[p.name_index[n.as_str()]] / t).collect();
                     (aligned, "pack", p.conformal_qhat_10)
                 } else {
@@ -529,8 +543,8 @@ fn decide(app: &App, req: &Value) -> Value {
                     }
                 }
                 if ettin_used {
-                    if let Some(t) = app.ettin_temps.get(qtype) {
-                        probs = temp_apply(&probs, *t);
+                    if let Some(t) = temp_for(app, domain_id, qtype) {
+                        probs = temp_apply(&probs, t);
                     }
                 }
                 let best = probs.iter().enumerate().max_by(|a, b| a.1.partial_cmp(b.1).unwrap()).map(|(i, _)| i).unwrap_or(0);
