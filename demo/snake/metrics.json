@@ -1,13 +1,15 @@
 {
-  "heldout_move_accuracy": 0.9318715740015662,
+  "heldout_move_accuracy": 0.9350039154267815,
   "temperature": 0.3,
-  "ece_raw": 0.34910259462645593,
-  "ece_fitted": 0.022007545791501385,
+  "ece_raw": 0.34118724997003674,
+  "ece_fitted": 0.01853581555240201,
   "games": 20,
-  "score_mean": 32.1,
-  "score_median": 31.0,
-  "score_max": 46,
-  "latency_ms_p50": 0.8515459999216546,
-  "latency_ms_p95": 1.9507819999944331,
-  "decisions": 7645
+  "score_mean": 30.4,
+  "score_median": 30.5,
+  "score_max": 45,
+  "latency_ms_p50": 1.1402029999771912,
+  "latency_ms_p95": 3.675345999909041,
+  "decisions": 7148,
+  "games60_score_mean": 31.8,
+  "games60_score_median": 32.5
 }

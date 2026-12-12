@@ -213,6 +213,31 @@ def encode(snake, food, heading):
     if ty > hy: toks.append("tailsouth")
     if tx < hx: toks.append("tailwest")
     if tx > hx: toks.append("taileast")
+    # richer encoding v2: 5x5 local occupancy around the head
+    # (occ<row a-e><col a-e> for body, wal<row><col> for out of bounds)
+    bodyset = set(snake[1:])
+    for r, ddy in enumerate(range(-2, 3)):
+        for c, ddx in enumerate(range(-2, 3)):
+            if ddx == 0 and ddy == 0:
+                continue
+            cell = (hx + ddx, hy + ddy)
+            tag = chr(97 + r) + chr(97 + c)
+            if not inside(cell):
+                toks.append(f"wal{tag}")
+            elif cell in bodyset:
+                toks.append(f"occ{tag}")
+    # body density per quadrant (relative to head), bucketed
+    quad = {"ne": 0, "nw": 0, "se": 0, "sw": 0}
+    for (x, y) in snake[1:]:
+        quad[("s" if y >= hy else "n") + ("e" if x >= hx else "w")] += 1
+    for q, n in quad.items():
+        toks.append(f"density{q}{bucket(n, (0, 2, 5, 10, 18))}")
+    # nearest body cell distance per direction (ray cast)
+    for name, (ddx, ddy) in DIRS:
+        d = 1
+        while inside((hx + ddx * d, hy + ddy * d)) and (hx + ddx * d, hy + ddy * d) not in bodyset:
+            d += 1
+        toks.append(f"ray{name}{bucket(d, (1, 2, 3, 5, 8))}")
     return " ".join(toks)
 
 
@@ -269,7 +294,7 @@ def main():
     # subsample train: 81k rows is far past diminishing returns for a
     # 4-option pack and makes sparse LR the bottleneck
     rng.shuffle(data["train"])
-    data["train"] = data["train"][:25000]
+    data["train"] = data["train"][:15000]
     print("train subsampled to", len(data["train"]))
     if "--dagger" in sys.argv:
         dagger = [tuple(r) for r in json.loads(
@@ -277,7 +302,7 @@ def main():
         # weight engine-visited states double: they are the distribution
         # the deployed policy actually creates
         rng.shuffle(dagger)
-        dagger = dagger[:25000]
+        dagger = dagger[:15000]
         data["train"] = data["train"] + dagger + dagger
         print(f"aggregated {len(dagger)} DAgger states x2 -> train {len(data['train'])}")
     ref = AssetSketcher()

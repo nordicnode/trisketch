@@ -18,18 +18,23 @@ cargo build --release --manifest-path serve/sketch/Cargo.toml
 
 ## Measured (2026-12-11, shared 4-vCPU VM)
 
-Pack trained on 25,000 states from teacher-solver games (BFS-to-food
-with post-eat tail-reachability safety, tail-chase fallback), 14×14 board,
-plus one DAgger round: 25,000 engine-visited states labelled by the
-teacher, aggregated at double weight.
+Pack trained on teacher-solver games (BFS-to-food with post-eat
+tail-reachability safety, tail-chase fallback), 14×14 board. Encoding v2
+adds 5×5 local body occupancy, quadrant body density, and per-direction
+ray-cast body distance to the original direction/distance/space buckets.
+One DAgger round on top: engine-visited states labelled by the teacher,
+aggregated at double weight (45k training rows total).
 
-- Held-out move accuracy vs teacher: **93.2%** (n=2,554, unseen games)
+- Held-out move accuracy vs teacher: **93.5%** (n=2,554, unseen games;
+  encoding v1 base 93.0%, v1+DAgger 93.2%, v2 base 93.7%)
 - Calibration: temperature 0.30 fitted on a separate split,
-  ECE **0.349 → 0.022**
-- Headless games (engine + safety mask, 20 games): mean score **32.1**,
-  median **31**, max **46** (pre-DAgger: 27.5 / 29.5 / 42;
-  teacher on same seeds: mean 70.6)
-- Decision latency over HTTP: p50 **0.85 ms**, p95 1.95 ms
+  ECE **0.341 → 0.019**
+- Headless games (engine + safety mask): 20-game mean score **30.4**,
+  median 30.5, max 45; 60-game mean **31.8**, median 32.5
+  (v1 base 27.5, v1+DAgger 32.1, v2 base 29.5 on the same 20 seeds;
+  teacher mean 70.6 — richer encoding + DAgger is within noise of
+  v1+DAgger on score, better on held-out accuracy/calibration)
+- Decision latency over HTTP: p50 **1.14 ms**, p95 3.68 ms
 
 ## Retrain / re-evaluate
 
